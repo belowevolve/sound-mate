@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "semi": false,
+  "ignorePatterns": ["src/routeTree.gen.ts"],
+  "sortTailwindcss": {
+    "stylesheet": "src/app.css",
+    "functions": ["cn", "cva"]
+  }
+}
