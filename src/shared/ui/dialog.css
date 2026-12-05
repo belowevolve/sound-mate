@@ -1,0 +1,19 @@
+.dialog-content[data-presentation="dialog"] {
+  @apply fixed top-1/2 left-1/2 max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl duration-100;
+
+  @variant sm {
+    @apply max-w-sm;
+  }
+
+  @variant data-open {
+    @apply animate-in fade-in-0 zoom-in-95;
+  }
+
+  @variant data-closed {
+    @apply animate-out fade-out-0 fill-mode-forwards zoom-out-95;
+  }
+}
+
+.dialog-content[data-presentation="sheet"] {
+  @apply relative max-h-(--available-height,100dvh) overflow-y-auto rounded-t-xl;
+}
