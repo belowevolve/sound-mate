@@ -1,4 +1,5 @@
 import "@/app.css"
+import montserratLatinUrl from "@/assets/fonts/montserrat-latin-wght-normal.woff2?url"
 import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router"
 import type { ReactNode } from "react"
 import { ThemeProvider } from "@/shared/ui/theme-provider"
@@ -11,6 +12,13 @@ export const Route = createRootRoute({
       { title: "Belowevolve" },
     ],
     links: [
+      {
+        rel: "preload",
+        as: "font",
+        type: "font/woff2",
+        href: montserratLatinUrl,
+        crossOrigin: "anonymous",
+      },
       { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
       { rel: "manifest", href: "/manifest.webmanifest" },
     ],
