@@ -2,6 +2,7 @@ import * as React from "react"
 import { Input as InputPrimitive } from "@ui-sdk/react/input"
 import { cn } from "cn"
 
+// Keep the native input semantics while applying shared field styles.
 function Input({ className, type, ...props }: React.ComponentProps<typeof InputPrimitive>) {
   return (
     <InputPrimitive

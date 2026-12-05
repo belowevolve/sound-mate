@@ -32,6 +32,7 @@ function DialogOverlay({
   )
 }
 
+// UI SDK picks dialog or sheet presentation; both share the same content.
 function DialogContent({
   className,
   children,

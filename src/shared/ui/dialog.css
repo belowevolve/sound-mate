@@ -1,3 +1,4 @@
+/* The same dialog content adapts to a centered popup or a sheet. */
 .dialog-content[data-presentation="dialog"] {
   @apply fixed top-1/2 left-1/2 max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl duration-100;
 

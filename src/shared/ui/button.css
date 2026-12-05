@@ -1,3 +1,4 @@
+/* Shared sizing and icon alignment for all button variants. */
 .button {
   --button-radius: var(--radius);
   --button-icon-size: --spacing(4);

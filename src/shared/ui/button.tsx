@@ -2,6 +2,7 @@ import { Button as ButtonPrimitive } from "@ui-sdk/react/button"
 import type { ComponentProps } from "react"
 import { cva, type VariantProps } from "@/shared/lib/css"
 
+// Share one set of variants across buttons and composed triggers.
 const buttonVariants = cva({
   base: [
     "button group/button inline-flex shrink-0 items-center justify-center border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none",

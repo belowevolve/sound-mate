@@ -12,6 +12,7 @@ export default defineConfig({
         enableRouteTreeFormatting: false,
         routeTreeFileHeader: ["// @ts-nocheck"],
       },
+      // Produce the initial route HTML as part of the production build.
       prerender: { enabled: true },
     }),
     react(),
