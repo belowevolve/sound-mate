@@ -1,7 +1,27 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "jsPlugins": ["@shadcn/lint"],
+  "jsPlugins": ["@shadcn/lint", "eslint-plugin-better-tailwindcss"],
+  "settings": {
+    "better-tailwindcss": {
+      "entryPoint": "src/app.css",
+      "selectors": {
+        "extends": [
+          {
+            "kind": "callee",
+            "name": "^cva$",
+            "match": [{ "type": "objectValues", "path": "^base(?:\\[\\d+\\])?$" }]
+          }
+        ]
+      }
+    }
+  },
   "rules": {
+    "better-tailwindcss/enforce-canonical-classes": [
+      "warn",
+      { "rootFontSize": 16, "collapse": false }
+    ],
+    "better-tailwindcss/no-conflicting-classes": "warn",
+    "better-tailwindcss/no-concatenated-classes": "warn",
     "shadcn/no-restyle": ["error", { "allow": ["layout"] }],
     "shadcn/no-raw-colors": "error",
     "shadcn/no-arbitrary-values": ["error", { "allow": ["layout"] }],

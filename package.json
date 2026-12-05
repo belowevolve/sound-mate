@@ -7,7 +7,8 @@
     "dev": "bun --bun vite dev",
     "build": "bun --bun vite build",
     "preview": "bun --bun vite preview",
-    "lint": "bun --bun oxlint && bun --bun oxfmt --check \"**/*.{css,ts,tsx}\"",
+    "lint": "bun --bun oxlint && bun run lint:start && bun --bun oxfmt --check \"**/*.{css,ts,tsx}\"",
+    "lint:start": "bun --bun oxlint -c .oxlintrc.start.json src",
     "format": "bun --bun oxfmt \"**/*.{css,ts,tsx}\""
   },
   "dependencies": {
@@ -30,10 +31,15 @@
   },
   "devDependencies": {
     "@shadcn/lint": "0.2.5",
+    "@tanstack/eslint-plugin-start": "0.1.0",
+    "@types/bun": "1.4.5",
+    "@typescript-eslint/typescript-estree": "8.74.0",
     "@vitejs/plugin-react": "6.3.1",
+    "eslint-plugin-better-tailwindcss": "4.11.0",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
     "tsrs": "7.1.0-beta.tsrs9",
+    "typescript": "6.0.3",
     "vite": "8.4.1"
   },
   "engines": {

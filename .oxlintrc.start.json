@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "ignorePatterns": ["src/routeTree.gen.ts"],
+  "categories": { "correctness": "off" },
+  "jsPlugins": [{ "name": "@tanstack/start", "specifier": "./scripts/tanstack-start-lint.ts" }],
+  "overrides": [
+    {
+      "files": ["src/**/*.{ts,tsx}"],
+      "rules": {
+        "@tanstack/start/no-async-client-component": "error",
+        "@tanstack/start/no-client-code-in-server-component": "error"
+      }
+    }
+  ]
+}
