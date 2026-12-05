@@ -1,0 +1,92 @@
+/* UI SDK provides the popup geometry and interaction states. */
+.dropdown-menu-content {
+  @apply max-h-(--available-height) origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none;
+
+  @variant data-[side=bottom] {
+    @apply slide-in-from-top-2;
+  }
+
+  @variant data-[side=left] {
+    @apply slide-in-from-right-2;
+  }
+
+  @variant data-[side=right] {
+    @apply slide-in-from-left-2;
+  }
+
+  @variant data-[side=top] {
+    @apply slide-in-from-bottom-2;
+  }
+
+  @variant data-open {
+    @apply animate-in fade-in-0 zoom-in-95;
+  }
+
+  @variant data-closed {
+    @apply animate-out overflow-hidden fade-out-0 zoom-out-95;
+  }
+}
+
+.dropdown-menu-item,
+.dropdown-menu-sub-trigger,
+.dropdown-menu-checkable-item {
+  @apply flex cursor-default items-center gap-1.5 rounded-md py-1 text-sm outline-hidden select-none;
+
+  @variant focus {
+    @apply bg-accent text-accent-foreground;
+  }
+
+  @variant data-inset {
+    @apply pl-7;
+  }
+
+  & svg {
+    @apply pointer-events-none shrink-0;
+
+    &:not([class*="size-"]) {
+      @apply size-4;
+    }
+  }
+}
+
+.dropdown-menu-item,
+.dropdown-menu-sub-trigger {
+  @apply px-1.5;
+
+  &:not([data-variant="destructive"]):focus * {
+    @apply text-accent-foreground;
+  }
+}
+
+.dropdown-menu-item,
+.dropdown-menu-checkable-item {
+  @variant data-disabled {
+    @apply pointer-events-none opacity-50;
+  }
+}
+
+.dropdown-menu-item[data-variant="destructive"] {
+  @apply text-destructive;
+
+  @variant focus {
+    @apply bg-destructive/10 text-destructive dark:bg-destructive/20;
+  }
+
+  & > svg {
+    @apply text-destructive;
+  }
+}
+
+.dropdown-menu-sub-trigger {
+  @variant data-open {
+    @apply bg-accent text-accent-foreground;
+  }
+}
+
+.dropdown-menu-checkable-item {
+  @apply pr-8 pl-1.5;
+
+  &:focus * {
+    @apply text-accent-foreground;
+  }
+}

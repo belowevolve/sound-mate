@@ -6,7 +6,9 @@
 @import "@fontsource-variable/montserrat";
 @import "./shared/ui/button.css" layer(components);
 @import "./shared/ui/dialog.css" layer(components);
+@import "./shared/ui/dropdown-menu.css" layer(components);
 
+/* The root theme provider sets the class used by dark utilities. */
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -15,6 +17,8 @@
   --font-mono: initial;
   --font-serif: initial;
   --shadow-*: initial;
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
   --inset-shadow-*: initial;
   --drop-shadow-*: initial;
   --text-shadow-*: initial;
@@ -62,6 +66,7 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Light and dark themes share the same semantic tokens. */
 :root {
   --background: oklch(1 0 0);
   --foreground: oklch(0.147 0.004 49.25);
