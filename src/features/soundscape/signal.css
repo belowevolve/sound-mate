@@ -1,0 +1,24 @@
+@layer components {
+  /* Native meters expose the same level with browser-specific fills. */
+  [data-slot="soundscape-meter"] {
+    display: block;
+    appearance: none;
+    height: 0.1875rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--muted);
+  }
+
+  [data-slot="soundscape-meter"]::-webkit-meter-bar {
+    border: 0;
+    background: var(--muted);
+  }
+
+  [data-slot="soundscape-meter"]::-webkit-meter-optimum-value {
+    background: var(--primary);
+  }
+
+  [data-slot="soundscape-meter"]::-moz-meter-bar {
+    background: var(--primary);
+  }
+}

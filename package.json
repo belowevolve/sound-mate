@@ -4,12 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun --bun vite dev",
-    "build": "bun --bun vite build",
+    "dev": "bun run audio:build && bun --bun vite dev",
+    "build": "bun run audio:build && bun --bun vite build",
     "preview": "bun --bun vite preview",
     "lint": "bun --bun oxlint && bun run lint:start && bun --bun oxfmt --check \"**/*.{css,ts,tsx}\"",
     "lint:start": "bun --bun oxlint -c .oxlintrc.start.json src",
-    "format": "bun --bun oxfmt \"**/*.{css,ts,tsx}\""
+    "format": "bun --bun oxfmt \"**/*.{css,ts,tsx}\"",
+    "audio:build": "bun scripts/build-audio.ts"
   },
   "dependencies": {
     "@fontsource-variable/montserrat": "5.3.0",
