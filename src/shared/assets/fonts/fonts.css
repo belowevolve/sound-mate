@@ -1,0 +1,8 @@
+@font-face {
+  font-family: "Montserrat Variable";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: optional;
+  src: url("./montserrat-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0020-007E, U+00B7;
+}

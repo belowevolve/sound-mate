@@ -1,5 +1,5 @@
 import "@/app.css"
-import montserratLatinUrl from "@/assets/fonts/montserrat-latin-wght-normal.woff2?url"
+import montserratLatinUrl from "@/shared/assets/fonts/montserrat-latin-wght-normal.woff2?url"
 import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router"
 import type { ReactNode } from "react"
 import { ThemeProvider } from "@/shared/ui/theme-provider"
