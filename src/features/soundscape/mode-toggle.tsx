@@ -14,7 +14,11 @@ export function ModeToggle() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="outline" size="icon" aria-label="Theme" />}>
+      <DropdownMenuTrigger
+        render={
+          <Button variant="outline" size="icon" data-studio="appearance" aria-label="Appearance" />
+        }
+      >
         <Sun className="dark:hidden" aria-hidden="true" />
         <Moon className="hidden dark:block" aria-hidden="true" />
       </DropdownMenuTrigger>

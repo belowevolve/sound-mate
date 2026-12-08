@@ -1,148 +1,187 @@
-//! Hand-written patterns, harmonies and scenes read by the audio clock.
+//! Shared break, melodic cells and voicings for a continuous soundscape.
 
 pub const STEPS_PER_BAR: usize = 16;
 pub const BEATS_PER_BAR: f64 = 4.0;
-pub const TRANSITION_BARS: usize = 2;
-pub const PIANO_VARIATIONS: usize = 4;
+pub const MINIMUM_HIT: f32 = 0.055;
 
-/// One bar of sixteenths. Zero rests; positive values set hit velocity.
-pub struct Pattern {
-    pub kick: [f32; STEPS_PER_BAR],
-    pub snare: [f32; STEPS_PER_BAR],
-    pub hats: [f32; STEPS_PER_BAR],
+#[derive(Clone, Copy)]
+pub(crate) struct Note {
+    pub pitch: u8,
+    pub offset: f64,
+    pub touch: f32,
 }
 
-pub const MAIN: Pattern = Pattern {
-    kick: [
-        1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.7, 0.0, 0.0, 0.62, 0.0, 0.0, 0.0, 0.0,
-    ],
-    snare: [
-        0.0, 0.0, 0.0, 0.0, 0.9, 0.0, 0.0, 0.26, 0.0, 0.0, 0.33, 0.0, 0.92, 0.0, 0.0, 0.23,
-    ],
-    hats: [
-        0.0, 0.0, 0.56, 0.24, 0.0, 0.0, 0.48, 0.0, 0.0, 0.31, 0.59, 0.0, 0.0, 0.22, 0.42, 0.0,
-    ],
-};
+impl Note {
+    pub const fn new(pitch: u8, offset: f64, touch: f32) -> Self {
+        Self {
+            pitch,
+            offset,
+            touch,
+        }
+    }
+}
 
-pub const SPACE: Pattern = Pattern {
-    kick: [
-        0.95, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.65, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
-    ],
-    snare: [
-        0.0, 0.0, 0.0, 0.0, 0.79, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.76, 0.0, 0.0, 0.0,
-    ],
-    hats: [
-        0.0, 0.0, 0.37, 0.0, 0.0, 0.0, 0.31, 0.0, 0.0, 0.0, 0.42, 0.0, 0.0, 0.0, 0.31, 0.0,
-    ],
-};
+#[derive(Default)]
+pub struct Hits {
+    pub kick: f32,
+    pub snare: f32,
+    pub hat: f32,
+}
 
-pub const TURN: Pattern = Pattern {
-    kick: [
-        1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.55, 0.0, 0.0, 0.0, 0.73, 0.0, 0.0, 0.0, 0.0, 0.0,
-    ],
-    snare: [
-        0.0, 0.0, 0.0, 0.0, 0.88, 0.0, 0.0, 0.23, 0.0, 0.0, 0.0, 0.0, 0.89, 0.0, 0.32, 0.50,
-    ],
-    hats: [
-        0.0, 0.0, 0.47, 0.0, 0.0, 0.28, 0.44, 0.0, 0.0, 0.3, 0.52, 0.0, 0.0, 0.26, 0.0, 0.0,
-    ],
-};
+impl Hits {
+    pub fn add(&mut self, hits: Self, weight: f32) {
+        self.kick += hits.kick * weight;
+        self.snare += hits.snare * weight;
+        self.hat += hits.hat * weight;
+    }
+}
 
-// Keep the downbeat and backbeat while moving the syncopated kick and hats.
-pub const ROLL: Pattern = Pattern {
-    kick: [
-        0.92, 0.0, 0.0, 0.0, 0.0, 0.57, 0.0, 0.0, 0.0, 0.0, 0.68, 0.0, 0.0, 0.0, 0.42, 0.0,
-    ],
-    snare: [
-        0.0, 0.0, 0.0, 0.0, 0.81, 0.0, 0.26, 0.0, 0.0, 0.20, 0.0, 0.0, 0.85, 0.0, 0.0, 0.19,
-    ],
-    hats: [
-        0.35, 0.0, 0.41, 0.0, 0.0, 0.0, 0.46, 0.24, 0.0, 0.0, 0.59, 0.21, 0.0, 0.0, 0.38, 0.0,
-    ],
-};
-
-// A sparse answer to the full break. The low pulse survives the quieter passage.
-pub const HALF_TIME: Pattern = Pattern {
-    kick: [
-        0.78, 0.0, 0.0, 0.0, 0.0, 0.0, 0.44, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.30, 0.0,
-    ],
-    snare: [
-        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.26, 0.58, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.18,
-    ],
-    hats: [
-        0.0, 0.0, 0.35, 0.0, 0.0, 0.0, 0.29, 0.0, 0.0, 0.0, 0.42, 0.0, 0.0, 0.0, 0.30, 0.0,
-    ],
-};
-
-pub fn break_pattern(
-    section: &Section,
-    next: &Section,
+// Every section keeps the same pulse. Only the answering hits depend on density.
+pub fn break_hits(
     bar: usize,
-    variation: f32,
-    roll: f32,
-) -> &'static Pattern {
-    let bars_left = section.bars - bar;
-    let winding_down = next.dynamics.drums + 0.2 < section.dynamics.drums;
+    step: usize,
+    detail: f32,
+    variant: usize,
+    spaciousness: f32,
+    airy: bool,
+) -> Hits {
+    let answer = bar % 2 == 1;
+    let tail_hat_step = if answer { 11 } else { 3 };
+    let spare = 1.0 - spaciousness;
+    // At higher BPM keep the anchors and clear space by thinning secondary events.
+    let detail = detail * spare;
+    let kick = match step {
+        0 => 0.78,
+        10 => {
+            if answer {
+                0.40 * spare
+            } else {
+                0.48 * (0.50 + spare * 0.50)
+            }
+        }
+        7 if bar % 4 == 1 => 0.48 * detail,
+        14 if bar % 4 == 3 && variant != 1 => 0.40 * detail,
+        8 if bar % 4 == 3 && variant == 1 => 0.49 * detail,
+        _ => 0.0,
+    };
+    let snare = match step {
+        4 => 0.65 * spare,
+        12 => {
+            if answer {
+                0.55
+            } else {
+                0.61
+            }
+        }
+        7 if !airy || kick < MINIMUM_HIT => 0.28 * detail,
+        15 if bar % 4 == 3 => 0.24 * detail,
+        9 if bar % 4 == 2 && variant == 2 => 0.23 * detail,
+        _ => 0.0,
+    };
+    let hat = match step {
+        2 | 10 if !airy || kick < MINIMUM_HIT => (0.28 + 0.10 * detail) * spare,
+        6 | 14 => 0.34 + 0.12 * detail,
+        3 | 11 if !airy || step == tail_hat_step => 0.24 * detail,
+        8 if bar % 4 == 2 && variant == 0 => 0.25 * detail,
+        _ => 0.0,
+    };
+    Hits { kick, snare, hat }
+}
 
-    // Thin the groove over the fade instead of cutting it after a full fill.
-    if section.dynamics.drums < 0.3 || (winding_down && bars_left == 1) {
-        return &HALF_TIME;
-    }
-    if winding_down && bars_left == TRANSITION_BARS {
-        return &SPACE;
-    }
-    // Give each pair of bars a steady lead-in and a possible answer.
-    if bar.is_multiple_of(2) {
-        return &MAIN;
-    }
-    if bar % 4 == 3 && bars_left > 1 && roll < variation * 0.55 {
-        return &TURN;
-    }
-    if roll < 0.28 + variation * 0.58 {
-        &ROLL
-    } else {
-        &SPACE
+pub fn rain_room_hits(step: usize, bar: usize, spare: f32) -> Hits {
+    // Let the rain bridge an unaccented bar rather than adding ghost hits.
+    Hits {
+        kick: if step == 0 { 0.66 } else { 0.0 },
+        snare: if step == 12 && !bar.is_multiple_of(2) {
+            0.41
+        } else {
+            0.0
+        },
+        hat: if matches!(step, 6 | 14) {
+            0.24 * spare
+        } else {
+            0.0
+        },
     }
 }
 
-/// Pad pitches and bass root use MIDI note numbers.
+pub fn half_time_hits(step: usize, bar: usize, detail: f32, spare: f32) -> Hits {
+    // The snare anchors beat three. Leave the offbeat kick as the answer.
+    Hits {
+        kick: match step {
+            0 => 0.79,
+            6 => 0.45 * spare,
+            13 if bar % 4 == 3 => 0.45 * detail * spare,
+            _ => 0.0,
+        },
+        snare: match step {
+            8 => 0.72,
+            15 if bar % 4 == 1 => 0.37 * detail * spare,
+            _ => 0.0,
+        },
+        hat: if matches!(step, 2 | 10 | 14) {
+            0.29 * spare
+        } else {
+            0.0
+        },
+    }
+}
+
+/// MIDI pitches for the voicing, bass and three notes of the descending motif.
 pub struct Chord {
     pub pad: [u8; 4],
     pub bass: u8,
+    pub melody: [u8; 3],
 }
 
 const DM9: Chord = Chord {
     pad: [53, 57, 60, 64],
     bass: 38,
+    melody: [69, 65, 64],
 };
 const DM9_A: Chord = Chord {
-    pad: [53, 57, 60, 64],
+    pad: DM9.pad,
     bass: 33,
+    melody: DM9.melody,
 };
 const BBMAJ9: Chord = Chord {
     pad: [53, 57, 60, 62],
     bass: 34,
+    melody: [69, 65, 62],
 };
 const FMAJ9: Chord = Chord {
     pad: [55, 57, 60, 64],
     bass: 41,
+    melody: [69, 67, 64],
 };
 const CADD9: Chord = Chord {
     pad: [55, 60, 62, 64],
     bass: 36,
+    melody: [67, 64, 62],
 };
 const GM9: Chord = Chord {
     pad: [53, 57, 58, 62],
     bass: 43,
+    melody: [69, 65, 62],
 };
 const AM7: Chord = Chord {
-    pad: [55, 57, 60, 64],
+    pad: FMAJ9.pad,
     bass: 33,
+    melody: FMAJ9.melody,
 };
-const DM_ADD9: Chord = Chord {
-    pad: [53, 57, 62, 64],
-    bass: 38,
+const EBMAJ7: Chord = Chord {
+    pad: [55, 58, 62, 63],
+    bass: 39,
+    melody: [67, 63, 62],
 };
+const BB6: Chord = Chord {
+    pad: [53, 55, 58, 62],
+    bass: 34,
+    melody: [70, 67, 65],
+};
+
+pub(crate) const REST_MELODIES: [[u8; 3]; 4] =
+    [DM9.melody, BBMAJ9.melody, FMAJ9.melody, CADD9.melody];
 
 #[derive(Clone, Copy, Default)]
 pub struct Dynamics {
@@ -153,7 +192,6 @@ pub struct Dynamics {
 }
 
 impl Dynamics {
-    /// Blend section gains at musical time, then smooth the result before rendering.
     pub fn toward(self, next: Self, blend: f32) -> Self {
         Self {
             drums: self.drums + (next.drums - self.drums) * blend,
@@ -164,114 +202,104 @@ impl Dynamics {
     }
 
     pub fn follow(&mut self, target: Self, amount: f32) {
-        self.drums += (target.drums - self.drums) * amount;
-        self.bass += (target.bass - self.bass) * amount;
-        self.pad += (target.pad - self.pad) * amount;
-        self.texture += (target.texture - self.texture) * amount;
+        *self = self.toward(target, amount);
     }
 }
 
 pub struct Section {
     pub bars: usize,
     pub dynamics: Dynamics,
-    // At the start of the given bar, change to this voicing and bass note.
+    // Returning sections first change harmony after the boundary.
     pub harmony: &'static [(usize, &'static Chord)],
-    // Bar, sixteenth, four MIDI alternatives (0 rests), then velocity.
-    pub piano: &'static [(usize, usize, [u8; PIANO_VARIATIONS], f32)],
+}
+
+const fn layers(drums: f32, bass: f32, pad: f32, texture: f32) -> Dynamics {
+    Dynamics {
+        drums,
+        bass,
+        pad,
+        texture,
+    }
 }
 
 pub const SECTIONS: [Section; 6] = [
-    // Opening: a soft phrase, then room for the first chord to settle.
     Section {
-        bars: 5,
-        dynamics: Dynamics {
-            drums: 0.13,
-            bass: 0.22,
-            pad: 0.82,
-            texture: 0.94,
-        },
-        harmony: &[(0, &DM9), (3, &BBMAJ9)],
-        piano: &[
-            (0, 10, [64, 69, 60, 67], 0.61),
-            (1, 5, [69, 64, 65, 64], 0.45),
-            (1, 13, [67, 65, 0, 60], 0.29),
-            (2, 8, [0, 0, 67, 0], 0.34),
-        ],
-    },
-    // The full break grows in across a couple of bars.
-    Section {
-        bars: 8,
-        dynamics: Dynamics {
-            drums: 0.84,
-            bass: 0.82,
-            pad: 0.64,
-            texture: 0.48,
-        },
-        harmony: &[(0, &FMAJ9), (3, &CADD9), (6, &DM9_A)],
-        piano: &[
-            (2, 11, [72, 67, 64, 69], 0.47),
-            (3, 5, [67, 0, 62, 67], 0.37),
-            (4, 9, [0, 64, 0, 0], 0.34),
-            (6, 9, [64, 65, 60, 62], 0.31),
-        ],
-    },
-    // The full break recedes to a low pulse while harmony and texture carry the scene.
-    Section {
-        bars: 7,
-        dynamics: Dynamics {
-            drums: 0.20,
-            bass: 0.25,
-            pad: 0.94,
-            texture: 1.08,
-        },
-        harmony: &[(0, &GM9), (4, &DM_ADD9)],
-        piano: &[(5, 9, [65, 62, 69, 64], 0.27)],
-    },
-    // A longer return, with a different piano answer and a lower finish.
-    Section {
-        bars: 10,
-        dynamics: Dynamics {
-            drums: 0.66,
-            bass: 0.91,
-            pad: 0.71,
-            texture: 0.53,
-        },
-        harmony: &[(0, &BBMAJ9), (4, &FMAJ9), (7, &AM7)],
-        piano: &[
-            (3, 7, [69, 72, 65, 74], 0.51),
-            (4, 3, [67, 65, 64, 60], 0.41),
-            (4, 14, [64, 67, 0, 0], 0.39),
-            (5, 6, [0, 0, 69, 64], 0.35),
-            (8, 7, [60, 64, 67, 62], 0.35),
-        ],
+        bars: 12,
+        dynamics: layers(0.24, 0.36, 0.77, 0.94),
+        harmony: &[(0, &DM9), (5, &BBMAJ9), (9, &FMAJ9)],
     },
     Section {
-        bars: 7,
-        dynamics: Dynamics {
-            drums: 0.18,
-            bass: 0.37,
-            pad: 0.83,
-            texture: 0.87,
-        },
-        harmony: &[(0, &DM9), (4, &BBMAJ9)],
-        piano: &[
-            (2, 8, [65, 69, 62, 65], 0.42),
-            (3, 5, [62, 65, 65, 60], 0.38),
-        ],
+        bars: 16,
+        dynamics: layers(0.64, 0.74, 0.72, 0.78),
+        harmony: &[(1, &DM9), (6, &CADD9), (12, &DM9_A)],
     },
-    // Leave space for the tails before the scene comes around again.
     Section {
-        bars: 9,
-        dynamics: Dynamics {
-            drums: 0.14,
-            bass: 0.24,
-            pad: 0.78,
-            texture: 1.04,
-        },
-        harmony: &[(0, &FMAJ9), (4, &CADD9)],
-        piano: &[
-            (1, 10, [67, 64, 62, 67], 0.38),
-            (2, 14, [64, 60, 67, 62], 0.30),
-        ],
+        bars: 16,
+        dynamics: layers(0.22, 0.38, 0.87, 0.97),
+        harmony: &[(1, &BBMAJ9), (6, &GM9), (11, &DM9)],
     },
+    Section {
+        bars: 16,
+        dynamics: layers(0.53, 0.66, 0.70, 0.87),
+        harmony: &[(1, &BBMAJ9), (6, &FMAJ9), (12, &AM7)],
+    },
+    Section {
+        bars: 16,
+        dynamics: layers(0.34, 0.48, 0.84, 0.92),
+        harmony: &[(1, &DM9), (6, &BBMAJ9), (12, &FMAJ9)],
+    },
+    Section {
+        bars: 16,
+        dynamics: layers(0.19, 0.32, 0.86, 1.01),
+        harmony: &[(1, &FMAJ9), (6, &CADD9), (12, &AM7)],
+    },
+];
+
+pub const OPENINGS: [Section; 2] = [
+    Section {
+        bars: 12,
+        dynamics: layers(0.08, 0.19, 0.68, 1.04),
+        harmony: &[(0, &GM9), (5, &DM9), (9, &BBMAJ9)],
+    },
+    Section {
+        bars: 12,
+        dynamics: layers(0.48, 0.54, 0.69, 0.86),
+        harmony: &[(0, &BBMAJ9), (5, &CADD9), (9, &DM9)],
+    },
+];
+
+const fn harmony(section: &Section, voicings: &'static [(usize, &'static Chord)]) -> Section {
+    Section {
+        bars: section.bars,
+        dynamics: section.dynamics,
+        harmony: voicings,
+    }
+}
+
+pub const RAIN_ROOM: [Section; 6] = [
+    harmony(&SECTIONS[0], &[(0, &BB6), (5, &GM9), (9, &EBMAJ7)]),
+    harmony(&SECTIONS[1], &[(1, &GM9), (6, &EBMAJ7), (12, &BB6)]),
+    harmony(&SECTIONS[2], &[(1, &EBMAJ7), (6, &BB6), (11, &GM9)]),
+    harmony(&SECTIONS[3], &[(1, &BB6), (6, &FMAJ9), (12, &EBMAJ7)]),
+    harmony(&SECTIONS[4], &[(1, &GM9), (6, &DM9), (12, &BB6)]),
+    harmony(&SECTIONS[5], &[(1, &EBMAJ7), (6, &GM9), (12, &BB6)]),
+];
+
+pub const RAIN_OPENINGS: [Section; 2] = [
+    harmony(&OPENINGS[0], &[(0, &EBMAJ7), (5, &BB6), (9, &GM9)]),
+    harmony(&OPENINGS[1], &[(0, &GM9), (5, &EBMAJ7), (9, &BB6)]),
+];
+
+pub const SLOW_BREAKS: [Section; 6] = [
+    harmony(&SECTIONS[0], &[(0, &AM7), (5, &FMAJ9), (9, &CADD9)]),
+    harmony(&SECTIONS[1], &[(1, &AM7), (6, &CADD9), (12, &FMAJ9)]),
+    harmony(&SECTIONS[2], &[(1, &FMAJ9), (6, &DM9), (11, &AM7)]),
+    harmony(&SECTIONS[3], &[(1, &CADD9), (6, &AM7), (12, &FMAJ9)]),
+    harmony(&SECTIONS[4], &[(1, &FMAJ9), (6, &CADD9), (12, &AM7)]),
+    harmony(&SECTIONS[5], &[(1, &AM7), (6, &DM9), (12, &CADD9)]),
+];
+
+pub const SLOW_OPENINGS: [Section; 2] = [
+    harmony(&OPENINGS[0], &[(0, &FMAJ9), (5, &AM7), (9, &CADD9)]),
+    harmony(&OPENINGS[1], &[(0, &CADD9), (5, &AM7), (9, &FMAJ9)]),
 ];

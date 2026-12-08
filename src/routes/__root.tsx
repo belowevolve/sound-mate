@@ -2,7 +2,6 @@ import "@/app.css"
 import montserratLatinUrl from "@/shared/assets/fonts/montserrat-latin-wght-normal.woff2?url"
 import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router"
 import type { ReactNode } from "react"
-import { ThemeProvider } from "@/shared/ui/theme-provider"
 
 export const Route = createRootRoute({
   head: () => ({
@@ -29,12 +28,12 @@ export const Route = createRootRoute({
 // Give every route the same document, theme and hydration scripts.
 function RootDocument({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className="dark">
       <head>
         <HeadContent />
       </head>
       <body>
-        <ThemeProvider>{children}</ThemeProvider>
+        {children}
         <Scripts />
       </body>
     </html>

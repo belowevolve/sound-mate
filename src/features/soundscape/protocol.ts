@@ -1,21 +1,71 @@
 import type { Mix } from "./mix"
+import type { SceneId, SessionStart } from "./session"
 
 // Numeric sample IDs must match the WASM boundary.
-export const sampleSlots = { hats: 0, bass: 1, texture: 2, snare: 3 } as const
+export const sampleSlots = {
+  hats: 0,
+  bass: 1,
+  texture: 2,
+  snare: 3,
+  kick: 4,
+  keys: 5,
+  meditationAir: 7,
+  handpan: 8,
+  sleepRoom: 9,
+  sleepPiano: 10,
+  bowls: 11,
+  forestAmbience: 12,
+  forestBirds: 14,
+} as const
 export type SampleSlot = keyof typeof sampleSlots
-
-export type Sample = {
-  samples: Float32Array<ArrayBuffer>
-  rate: number
-  name: string
+export function isSampleSlot(value: string): value is SampleSlot {
+  return Object.hasOwn(sampleSlots, value)
 }
 
-// Messages from the React-side session to the audio thread.
+export const previewSlots = { ...sampleSlots, pad: 6, bowlResonance: 13 } as const
+
+export const sampleLimits: Record<SampleSlot, number> = {
+  hats: 1,
+  bass: 4,
+  texture: 25,
+  snare: 1,
+  kick: 1,
+  keys: 5,
+  meditationAir: 60,
+  handpan: 10,
+  sleepRoom: 60,
+  sleepPiano: 8,
+  bowls: 12,
+  forestAmbience: 60,
+  forestBirds: 5,
+}
+export type SourceWeights = [original: number, alternate: number, imported: number]
+
+export type PreviewSelection = {
+  slot: keyof typeof previewSlots
+  source: number
+  take: number
+}
+export type SampleAudio = {
+  samples: Float32Array<ArrayBuffer>
+  side?: Float32Array<ArrayBuffer>
+  rate: number
+}
+
+export type Sample = SampleAudio & { name: string }
+
 export type AudioCommand =
   | { type: "play"; playing: boolean }
+  | { type: "arrangement"; session: SessionStart }
+  | { type: "theme"; theme: SceneId }
   | { type: "mix"; mix: Mix }
   | { type: "sample"; slot: SampleSlot; sample: Sample; root: number }
-  | { type: "restore"; slot: SampleSlot }
-  | { type: "bass-root"; root: number }
+  | { type: "remove-sample"; slot: SampleSlot }
+  | { type: "source-weights"; slot: SampleSlot; weights: SourceWeights }
+  | { type: "sample-root"; slot: SampleSlot; root: number }
+  | ({ type: "preview"; request: number } & PreviewSelection)
 
-export type AudioEvent = { type: "ready" } | { type: "levels"; values: number[] }
+export type AudioEvent =
+  | { type: "ready" }
+  | { type: "levels"; values: number[]; section: number; theme: SceneId }
+  | { type: "preview"; request: number; audio: SampleAudio | null }

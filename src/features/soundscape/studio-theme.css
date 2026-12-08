@@ -1,0 +1,60 @@
+@property --scene-light {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+/* The channel tokens are also read by the WebGL renderer. */
+[data-studio="player"],
+[data-studio="drawer"],
+[data-studio="select-popup"] {
+  --studio-base-rgb: 9 10 14;
+  --studio-ink-rgb: 237 236 231;
+  --studio-lofi-rgb: 218 175 135;
+  --studio-water-rgb: 158 204 190;
+  --studio-sleep-rgb: 191 181 232;
+  --studio-base: rgb(var(--studio-base-rgb));
+  --studio-ink: rgb(var(--studio-ink-rgb));
+  --studio-surface: color-mix(in srgb, var(--studio-base) 94%, var(--studio-ink));
+  --studio-raised: color-mix(in srgb, var(--studio-base) 89%, var(--studio-ink));
+  --studio-muted: color-mix(in srgb, var(--studio-ink) 70%, var(--studio-base));
+  --studio-line: color-mix(in srgb, var(--studio-ink) 15%, var(--studio-base));
+  --studio-shadow: rgb(0 0 0 / 65%);
+  --studio-title-font: "Instrument Serif", Georgia, serif;
+  --scene-light: rgb(var(--studio-lofi-rgb));
+  --scene-ink: var(--scene-light);
+  --voice-kick: rgb(var(--studio-lofi-rgb));
+  --voice-snare: color-mix(in srgb, var(--voice-kick) 64%, var(--studio-ink));
+  --voice-hats: color-mix(in srgb, var(--voice-kick) 38%, var(--studio-ink));
+  --voice-bass: color-mix(in srgb, var(--voice-kick), var(--voice-pad));
+  --voice-pad: rgb(var(--studio-sleep-rgb));
+  --voice-keys: rgb(var(--studio-water-rgb));
+  --voice-ambience: color-mix(in srgb, var(--voice-keys), var(--voice-pad));
+  --voice-texture: var(--voice-ambience);
+  --voice-handpan: var(--voice-keys);
+  --voice-sleepPiano: var(--voice-pad);
+  --voice-bowls: var(--voice-keys);
+  --background: var(--studio-base);
+  --card: var(--studio-surface);
+  --foreground: var(--studio-ink);
+  --popover: var(--studio-surface);
+  --popover-foreground: var(--studio-ink);
+  --muted: var(--studio-raised);
+  --muted-foreground: var(--studio-muted);
+  --border: var(--studio-line);
+  --input: var(--studio-line);
+  --accent: var(--studio-raised);
+  --accent-foreground: var(--studio-ink);
+  --primary: var(--scene-light);
+  --primary-foreground: var(--studio-base);
+  --ring: var(--scene-light);
+  color-scheme: dark;
+}
+
+[data-studio][data-scene="1"] {
+  --scene-light: rgb(var(--studio-water-rgb));
+}
+
+[data-studio][data-scene="2"] {
+  --scene-light: rgb(var(--studio-sleep-rgb));
+}

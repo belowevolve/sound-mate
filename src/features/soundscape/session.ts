@@ -1,0 +1,215 @@
+export const openingOptions = ["Soft opening", "Rain first", "Early break"] as const
+export const directionOptions = ["Balanced", "Calmer", "More groove"] as const
+export const themeOptions = [
+  { label: "Lo-fi", description: "Broken beats, bowed strings and sparse piano." },
+  {
+    label: "Meditation",
+    description: "Singing bowls, a quiet forest or a slow handpan.",
+  },
+  {
+    label: "Sleep",
+    description: "A returning three-note upright piano phrase over quiet room tone.",
+  },
+] as const
+export type ThemeId = 0 | 1 | 2
+export type SceneId = ThemeId | 3 | 4
+export type MeditationVariant = "bowls" | "forest" | "handpan"
+
+export const meditationVariants = [
+  { value: "bowls", label: "Singing bowls" },
+  { value: "forest", label: "Quiet forest" },
+  { value: "handpan", label: "Handpan" },
+] as const
+
+export function isMeditationVariant(value: unknown): value is MeditationVariant {
+  return meditationVariants.some((variant) => variant.value === value)
+}
+
+export function meditationVariantLabel(value: MeditationVariant) {
+  return (
+    meditationVariants.find((variant) => variant.value === value)?.label ??
+    meditationVariants[0].label
+  )
+}
+
+export function sceneFor(theme: ThemeId, variant: MeditationVariant): SceneId {
+  if (theme !== 1) return theme
+  if (variant === "forest") return 3
+  if (variant === "handpan") return 4
+  return 1
+}
+
+export const moodOptions = [
+  { label: "Flow", description: "A soft pulse and occasional fragments of piano." },
+  {
+    label: "Rest",
+    description:
+      "Strings and field recordings, with a quiet three-note motif. Drums and bass are silent.",
+  },
+  { label: "Groove", description: "A clearer break and bass line, with the strings farther back." },
+  {
+    label: "Rain Room",
+    description: "Rain and warmer strings over widely spaced drum hits.",
+  },
+  {
+    label: "Slow Breaks",
+    description: "A half-time backbeat, offbeat kick and a different chord progression.",
+  },
+] as const
+
+export type SessionPreferences = {
+  seedMode: "new" | "fixed"
+  seed: string
+  opening: "auto" | "0" | "1" | "2"
+  theme: ThemeId
+  meditationVariant: MeditationVariant
+  direction: number
+  mood: number
+  motifs: number
+  transitionBars: number
+  extraBars: number
+  varyPiano: boolean
+  firstBranch: number
+  avoidRepeats: boolean
+}
+
+export type SessionStart = {
+  seed: number
+  opening: number
+  theme: ThemeId
+  meditationVariant: MeditationVariant
+  direction: number
+  mood: number
+  motifs: number
+  transitionBars: number
+  extraBars: number
+  varyPiano: boolean
+  firstBranch: number
+  avoidRepeats: boolean
+}
+
+export const defaultSession: SessionPreferences = {
+  seedMode: "new",
+  seed: "84291",
+  opening: "auto",
+  theme: 0,
+  meditationVariant: "bowls",
+  direction: 0,
+  mood: 0,
+  motifs: 0,
+  transitionBars: 2,
+  extraBars: 0,
+  varyPiano: true,
+  firstBranch: 0,
+  avoidRepeats: true,
+}
+
+const storageKey = "belowevolve:session:v1"
+const lastOpeningKey = "belowevolve:last-opening:v1"
+export const maxSeed = 0xffffffff
+
+export function parseSeed(value: string) {
+  const seed = Number(value.trim())
+  return /^\d+$/.test(value.trim()) && Number.isInteger(seed) && seed >= 1 && seed <= maxSeed
+    ? seed
+    : undefined
+}
+
+function integer(value: unknown, min: number, max: number, fallback: number) {
+  return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max
+    ? value
+    : fallback
+}
+
+export function readSession(): SessionPreferences {
+  try {
+    const saved: Partial<SessionPreferences> | null = JSON.parse(
+      localStorage.getItem(storageKey) ?? "null",
+    )
+    if (!saved) return { ...defaultSession }
+    return {
+      seedMode: saved.seedMode === "fixed" ? "fixed" : "new",
+      seed:
+        typeof saved.seed === "string" && parseSeed(saved.seed) ? saved.seed : defaultSession.seed,
+      opening:
+        saved.opening === "0" || saved.opening === "1" || saved.opening === "2"
+          ? saved.opening
+          : "auto",
+      direction: integer(saved.direction, 0, 2, defaultSession.direction),
+      theme: saved.theme === 1 || saved.theme === 2 ? saved.theme : 0,
+      meditationVariant: isMeditationVariant(saved.meditationVariant)
+        ? saved.meditationVariant
+        : defaultSession.meditationVariant,
+      mood: integer(saved.mood, 0, moodOptions.length - 1, defaultSession.mood),
+      motifs: integer(saved.motifs, 0, 3, defaultSession.motifs),
+      transitionBars: integer(saved.transitionBars, 1, 4, defaultSession.transitionBars),
+      extraBars: integer(saved.extraBars, 0, 4, defaultSession.extraBars),
+      varyPiano: typeof saved.varyPiano === "boolean" ? saved.varyPiano : defaultSession.varyPiano,
+      firstBranch: integer(saved.firstBranch, 2, 4, defaultSession.firstBranch),
+      avoidRepeats:
+        typeof saved.avoidRepeats === "boolean" ? saved.avoidRepeats : defaultSession.avoidRepeats,
+    }
+  } catch {
+    return { ...defaultSession }
+  }
+}
+
+export function saveSession(settings: SessionPreferences) {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(settings))
+  } catch {
+    // Session controls still work if storage is disabled.
+  }
+}
+
+export function newSession(
+  settings: SessionPreferences,
+  lastOpening: number | undefined,
+): SessionStart {
+  let seed = parseSeed(settings.seed) ?? Number(defaultSession.seed)
+  if (settings.seedMode === "new") {
+    seed = randomSeed()
+    if (settings.opening === "auto" && seed % openingOptions.length === lastOpening) {
+      seed = seed === maxSeed ? 1 : seed + 1
+    }
+  }
+  return sessionConfiguration(settings, seed)
+}
+
+export function randomSeed() {
+  return crypto.getRandomValues(new Uint32Array(1))[0] || 1
+}
+
+export function sessionConfiguration(settings: SessionPreferences, seed: number): SessionStart {
+  return {
+    seed,
+    opening: settings.opening === "auto" ? seed % openingOptions.length : Number(settings.opening),
+    direction: settings.direction,
+    theme: settings.theme,
+    meditationVariant: settings.meditationVariant,
+    mood: settings.mood,
+    motifs: settings.motifs,
+    transitionBars: settings.transitionBars,
+    extraBars: settings.extraBars,
+    varyPiano: settings.varyPiano,
+    firstBranch: settings.firstBranch,
+    avoidRepeats: settings.avoidRepeats,
+  }
+}
+
+export function readLastOpening(): number | undefined {
+  try {
+    const value = localStorage.getItem(lastOpeningKey)
+    return value !== null && /^[0-2]$/.test(value) ? Number(value) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+export function saveLastOpening(opening: number) {
+  try {
+    localStorage.setItem(lastOpeningKey, String(opening))
+  } catch {
+    // The player can still choose an opening when storage is disabled.
+  }
+}

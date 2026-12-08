@@ -1,5 +1,6 @@
 import { layerKeys } from "./mix"
-import { sampleSlots, type AudioCommand, type AudioEvent } from "./protocol"
+import { previewSlots, sampleSlots, type AudioCommand, type AudioEvent } from "./protocol"
+import type { SceneId } from "./session"
 
 declare const AudioWorkletProcessor: abstract new () => { port: MessagePort }
 declare const sampleRate: number
@@ -14,10 +15,31 @@ type AudioExports = {
   audio_render: (frames: number) => void
   audio_play: (playing: number) => void
   audio_mix: (...values: number[]) => void
-  audio_upload: (frames: number) => number
-  audio_replace: (slot: number, rate: number, root: number) => void
-  audio_restore: (slot: number) => void
-  audio_bass_root: (root: number) => void
+  audio_upload: (frames: number, stereo: number) => number
+  audio_replace: (slot: number, rate: number, root: number, stereo: number) => void
+  audio_remove_sample: (slot: number) => void
+  audio_source_weights: (
+    slot: number,
+    original: number,
+    alternate: number,
+    imported: number,
+  ) => void
+  audio_sample_root: (slot: number, root: number) => void
+  audio_preview: (slot: number, source: number, take: number) => number
+  audio_arrangement: (
+    opening: number,
+    direction: number,
+    transitionBars: number,
+    extraBars: number,
+    varyPiano: number,
+    firstBranch: number,
+    avoidRepeats: number,
+    mood: number,
+    motifs: number,
+    seed: number,
+  ) => void
+  audio_section: () => number
+  audio_theme: (theme: number) => void
 }
 
 class SoundscapeProcessor extends AudioWorkletProcessor {
@@ -29,6 +51,7 @@ class SoundscapeProcessor extends AudioWorkletProcessor {
   private levels: Float32Array
   private peaks = Array.from(layerKeys, () => 0)
   private framesSinceMeter = 0
+  private theme: SceneId = 0
 
   constructor({ processorOptions }: { processorOptions: { bytes: ArrayBuffer; seed: number } }) {
     super()
@@ -58,6 +81,26 @@ class SoundscapeProcessor extends AudioWorkletProcessor {
       case "play":
         engine.audio_play(Number(message.playing))
         break
+      case "arrangement": {
+        const { session } = message
+        engine.audio_arrangement(
+          session.opening,
+          session.direction,
+          session.transitionBars,
+          session.extraBars,
+          Number(session.varyPiano),
+          session.firstBranch,
+          Number(session.avoidRepeats),
+          session.mood,
+          session.motifs,
+          session.seed,
+        )
+        break
+      }
+      case "theme":
+        this.theme = message.theme
+        engine.audio_theme(this.theme)
+        break
       case "mix": {
         const {
           tempo,
@@ -78,8 +121,25 @@ class SoundscapeProcessor extends AudioWorkletProcessor {
           bassSustain,
           space,
           drift,
+          width,
+          meditationAir,
+          handpan,
+          sleepPiano,
+          handpanSpacing,
+          sleepPhraseSpacing,
+          bowls,
+          handpanHarmony,
+          handpanSoftness,
+          handpanStrings,
+          sleepFixedMelody,
+          sleepSteadyBed,
+          sleepRoom,
+          forestAmbience,
+          forestBirds,
+          bowlResonance,
+          forestBirdSpacing,
         } = message.mix
-        // Keep BPM in beats per minute and convert UI percentages to gains.
+        // Pass tempo and timing in their own units. Convert percentages to gains.
         engine.audio_mix(
           tempo,
           volume / 100,
@@ -99,25 +159,71 @@ class SoundscapeProcessor extends AudioWorkletProcessor {
           bassSustain / 100,
           space / 100,
           drift / 100,
+          width / 100,
+          meditationAir / 100,
+          handpan / 100,
+          sleepPiano / 100,
+          handpanSpacing,
+          sleepPhraseSpacing,
+          bowls / 100,
+          handpanHarmony,
+          handpanSoftness / 100,
+          handpanStrings / 100,
+          sleepFixedMelody,
+          sleepSteadyBed,
+          sleepRoom / 100,
+          forestAmbience / 100,
+          forestBirds / 100,
+          bowlResonance / 100,
+          forestBirdSpacing,
         )
         break
       }
       case "sample": {
-        const { samples, rate } = message.sample
-        const pointer = engine.audio_upload(samples.length)
+        const { samples, rate, side } = message.sample
+        const stereo = Number(Boolean(side))
+        const pointer = engine.audio_upload(samples.length, stereo)
         if (pointer === 0) break
-        new Float32Array(engine.memory.buffer, pointer, samples.length).set(samples)
-        engine.audio_replace(sampleSlots[message.slot], rate, message.root)
+        const upload = new Float32Array(
+          engine.memory.buffer,
+          pointer,
+          samples.length * (1 + stereo),
+        )
+        upload.set(samples)
+        if (side) upload.set(side, samples.length)
+        engine.audio_replace(sampleSlots[message.slot], rate, message.root, stereo)
         this.refreshViews()
         break
       }
-      case "restore":
-        engine.audio_restore(sampleSlots[message.slot])
-        this.refreshViews()
+      case "source-weights":
+        engine.audio_source_weights(sampleSlots[message.slot], ...message.weights)
         break
-      case "bass-root":
-        engine.audio_bass_root(message.root)
+      case "remove-sample":
+        engine.audio_remove_sample(sampleSlots[message.slot])
         break
+      case "sample-root":
+        engine.audio_sample_root(sampleSlots[message.slot], message.root)
+        break
+      case "preview": {
+        const { slot, source, take, request } = message
+        const pointer = engine.audio_preview(previewSlots[slot], source, take)
+        if (pointer === 0) {
+          this.post({ type: "preview", request, audio: null })
+          break
+        }
+        // Copy a short audition before another command can change WASM memory.
+        const memory = engine.memory.buffer
+        const [start, frames, rate, sidePointer] = new Uint32Array(memory, pointer, 4)
+        const length = Math.min(frames, rate * 5)
+        const samples = new Float32Array(memory, start, length).slice()
+        const side = sidePointer ? new Float32Array(memory, sidePointer, length).slice() : undefined
+        const transfer = side ? [samples.buffer, side.buffer] : [samples.buffer]
+        this.port.postMessage(
+          { type: "preview", request, audio: { samples, side, rate } } satisfies AudioEvent,
+          transfer,
+        )
+        break
+      }
     }
   }
 
@@ -149,7 +255,12 @@ class SoundscapeProcessor extends AudioWorkletProcessor {
     // Send peak telemetry at display rate, not for every audio block.
     this.framesSinceMeter += left.length
     if (this.framesSinceMeter >= sampleRate / 24) {
-      this.post({ type: "levels", values: this.peaks })
+      this.post({
+        type: "levels",
+        values: this.peaks,
+        section: this.engine.audio_section(),
+        theme: this.theme,
+      })
       this.framesSinceMeter = 0
       this.peaks.fill(0)
     }
