@@ -16,12 +16,44 @@ bun run dev
 
 ## Где менять звук
 
-- [scene.rs](src/scene.rs) — шесть рукописных частей сцены. `bars` задаёт длительность части, `dynamics` задаёт целевые уровни, а `harmony` меняет аккорд и бас в указанных тактах. `piano` содержит только сыгранные ноты. Пустая фраза даёт затихнуть хвостам. Такты и шестнадцатые считаются с нуля, ноты заданы номерами MIDI.
-- [recording.rs](src/recording.rs) — акустические хэты, малый и тихие удары из той же установки, контрабас, пианино и дождевая текстура. Здесь происходит транспонирование, наложение ударов и кроссфейд записи. [Источники записей](samples/SOURCES.md)
-- [kit.rs](src/kit.rs) — форма синтезируемой бочки.
-- [lib.rs](src/lib.rs) — плавный переход громкости между частями и перекрытие аккордов. Когда две гармонии содержат одну ноту, её фаза продолжается.
+- [scene.rs](src/scene.rs) — рисунок брейка и шесть частей. `bars` задаёт длительность, `dynamics` — уровни, `harmony` — смены аккорда. Ноты заданы в MIDI, такты и шестнадцатые считаются с нуля.
+- [motif.rs](src/motif.rs) — профили настроения и планировщик фраз. Минимальный интервал считается в секундах, вступление привязано к свободному такту.
+- [themes.rs](src/themes.rs) — самостоятельные темы с собственным временем, звуковыми банками и правилами вступлений. Здесь задаются этапы, паузы между акцентами и переходы между темами.
+- [arrangement.rs](src/arrangement.rs) — выбор следующей части и огибающая, идущая через обе стороны её границы.
+- [recording.rs](src/recording.rs) — загрузка PCM, транспонирование, хвосты ударов и склейка фоновых текстур. [Источники записей](samples/SOURCES.md)
+- [pad.rs](src/pad.rs) — пэд из двух записей группы виолончелей. Общая нота продолжает играть при смене гармонии. Остальные ноты мягко входят и уходят.
+- [space.rs](src/space.rs) — короткие отражения для пианино. Регулятор ширины управляет боковым сигналом, бочка и бас остаются по центру.
+- [lib.rs](src/lib.rs) — выбор ударов по силе, сглаживание уровней и мастер-выход.
 - [mix.ts](../src/features/soundscape/mix.ts) — видимые диапазоны и исходные настройки редактора. `Mix::default()` в Rust задаёт параметры нативных вызовов. Браузер передаёт свой микс при запуске.
+- [Анализ звука](AUDIO-ANALYSIS.md) — замеры, методика и исследования по выбору сэмплов и переходам.
 
-## Transition and variation
+## Session controls
 
-The last two bars interpolate toward the next part's mix. A lighter drum pattern answers the full break on the way down, and the quiet sections retain a low pulse. The piano rotates through four written variants with different pitches and rests. Its notes can overlap without shortening each other's tails.
+- **Session** applies arrangement changes at the next bar. Passage color sets an opening or eases new voicings into an active passage. Development and Next passage steer the next part. Changing the seed redirects future choices while the clock and current playheads continue.
+- **Regenerate variation** beside Play rolls a fresh seed for the active session, including while paused. The next bars and phrases use it as they enter.
+- **Theme** switches live over 10 seconds. A new switch starts at the gains already heard. Lo-fi keeps its playhead and ambient scenes park their bed and phrase positions once the fade has finished. Returning to a scene resumes from that position.
+- **Meditation variation** switches between Singing bowls, Quiet forest and Handpan. Singing bowls has Bowl & chime, Bowl sustain and Wind & air. Quiet forest has Forest ambience and Distant birds. Its ambience crossfades between leaves and light rain while short calls enter separately. Handpan has its own sound and a separate Strings fader.
+- **Handpan harmony** appears in Session when Handpan is selected. Open and Minor start from Dm(add9) and take different routes back to it. Evolving alternates the routes. A live change takes effect when the next phrase opens.
+- **Sleep melody** starts with two A4–F4–E4 phrases on the Knight upright. Returning motif varies the final note later on. **Sleep background** can crossfade recordings using the Room tone sample weights or hold the current recording. The Piano track has its own spacing, sample weights and imports.
+- **Mood** starts easing the mix as soon as it changes. Harmony follows at the next bar and the drum patterns blend over two bars. Flow leaves gaps in the break, Rest puts strings and ambience first, and Groove keeps the break forward. Rain Room gives the field recordings more space and uses its own chord progression. Slow Breaks places the backbeat on beat three and moves through Am7, Fmaj9 and Cadd9. **Piano appearances** controls future entries while a sounding phrase finishes.
+- **Live mix** changes playback immediately. Tempo goes from 55 to 160 BPM. As tempo rises, the break removes secondary hits and shortens the hi-hat tails.
+- **Fade on each side** sets the time before and after the midpoint of the section transition. The chord can change a bar later, and the ambience begins its own fade two bars into the part. A fixed seed reproduces the choices when the same settings are used.
+- **Sample mix** sets how often a recording plays across sections. The section uses one position in the weight ranges for every layer, so matching drum weights keep the kit together. A zero weight stops new hits and releases the current ambience. Existing tails can finish. Mix weights are saved locally. Pitched recordings and ambience keep both channels of a stereo import for the current tab.
+- **Play** beside a recording auditions its PCM in isolation, including files with zero weight. The preview plays up to five seconds without advancing the arrangement.
+
+## Как работать со своими записями
+
+1. Выбери **Woodland texture** в Lo-fi, открой **How to use a recording**, нажми **Load example**. Появится `Forest rain.wav`. Кнопка Play у записи даёт услышать её отдельно, а **Use only this file** временно отдаёт ей всю дорожку. **Restore saved weights** возвращает прежний микс.
+2. Для баса выбери **Bass** и загрузи одну ноту, например `Double bass E2.wav` из примера. **Source note** — исходная нота записи. У примера E2 подставляется автоматически. Для барабанов загрузи один удар. Для фона подойдёт несколько секунд ровного звука.
+3. Кнопка **Download** даёт тот же WAV для ручного импорта. Записи остаются в текущей вкладке. Настройки сессии, фейдеры и веса встроенных записей сохраняются между визитами.
+
+## Как связаны настройки и звуки
+
+| Часть продукта | Что уже хранит и меняет |
+| --- | --- |
+| Настроение | Роли слоёв, характер рисунка и политика появления мотива |
+| Сессия | Настроение, начальное состояние, seed и правила переходов |
+| Микс | Темп, фейдеры, пространство, тембр и веса записей независимо от сессии |
+| Банк записей | Встроенные файлы с лицензией и настройкой строя, предпрослушивание и один импорт на дорожку |
+
+Для постоянной библиотеки пригодится отдельное локальное хранилище исходных файлов с ID, исходной нотой, точками обрезки и тегами. Пресет сможет ссылаться на эти ID вместе с настройками сессии и микса. Тогда одну запись можно переиспользовать в разных настроениях и переносить проект с его файлами.
