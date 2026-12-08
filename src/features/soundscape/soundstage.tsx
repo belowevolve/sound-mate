@@ -1,6 +1,8 @@
-import type { ReactNode } from "react"
+import type { ReactNode, RefObject } from "react"
 import { LoaderCircle, Pause, Play, RotateCcw } from "lucide-react"
 import { Button } from "@/shared/ui/button"
+import type { SoundscapeAudio } from "./audio"
+import { StageArt } from "./stage-art"
 import { SceneGlyph } from "./scene-glyph"
 import {
   meditationVariantLabel,
@@ -50,6 +52,8 @@ export function Soundstage({
   meditationVariant,
   transport,
   hasSession,
+  audio,
+  volume,
   soundSettings,
   togglePlayback,
   regenerateVariation,
@@ -59,6 +63,8 @@ export function Soundstage({
   meditationVariant: MeditationVariant
   transport: Transport
   hasSession: boolean
+  audio: RefObject<SoundscapeAudio | null>
+  volume: number
   soundSettings: ReactNode
   togglePlayback: () => void
   regenerateVariation: () => void
@@ -66,6 +72,7 @@ export function Soundstage({
 }) {
   return (
     <section data-studio="stage" aria-label="After Hours">
+      <StageArt scene={scene} audio={audio} volume={volume} />
       <div data-studio="stage-shade" aria-hidden="true" />
 
       <div data-studio="stage-content">

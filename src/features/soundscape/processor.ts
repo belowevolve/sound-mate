@@ -4,6 +4,7 @@ import type { SceneId } from "./session"
 
 declare const AudioWorkletProcessor: abstract new () => { port: MessagePort }
 declare const sampleRate: number
+declare const currentTime: number
 declare function registerProcessor(name: string, processor: typeof SoundscapeProcessor): void
 
 // These signatures describe the WASM exports from engine/src/wasm.rs.
@@ -12,6 +13,8 @@ type AudioExports = {
   audio_init: (rate: number, seed: number) => number
   audio_capacity: () => number
   audio_levels: () => number
+  audio_meditation_strike_frame: () => number
+  audio_meditation_strike_strength: () => number
   audio_render: (frames: number) => void
   audio_play: (playing: number) => void
   audio_mix: (...values: number[]) => void
@@ -246,6 +249,15 @@ class SoundscapeProcessor extends AudioWorkletProcessor {
       for (let index = 0; index < frames; index++) {
         left[offset + index] = this.samples[index * 2]
         right[offset + index] = this.samples[index * 2 + 1]
+      }
+      const strike = this.engine.audio_meditation_strike_frame()
+      if (strike >= 0) {
+        this.post({
+          type: "meditation-strike",
+          time: currentTime + (offset + strike) / sampleRate,
+          strength: this.engine.audio_meditation_strike_strength(),
+          theme: this.theme,
+        })
       }
       for (let index = 0; index < this.peaks.length; index++) {
         this.peaks[index] = Math.max(this.peaks[index], this.levels[index])

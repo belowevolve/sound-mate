@@ -68,4 +68,5 @@ export type AudioCommand =
 export type AudioEvent =
   | { type: "ready" }
   | { type: "levels"; values: number[]; section: number; theme: SceneId }
+  | { type: "meditation-strike"; time: number; strength: number; theme: SceneId }
   | { type: "preview"; request: number; audio: SampleAudio | null }

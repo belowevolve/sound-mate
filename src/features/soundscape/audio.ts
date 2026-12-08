@@ -26,6 +26,7 @@ export class SoundscapeAudio {
   private nodeLoading?: Promise<void>
   private arrangement?: SessionStart
   private hasSession = false
+  private playing = false
   private disposed = false
   private mix: Mix
   private onError: (message: string) => void
@@ -39,6 +40,7 @@ export class SoundscapeAudio {
   private theme: SceneId = 0
   readonly analyser = this.context.createAnalyser()
   levels = Array.from(layerKeys, () => 0)
+  meditationStrike: { time: number; strength: number } | null = null
 
   constructor(
     mix: Mix,
@@ -80,6 +82,7 @@ export class SoundscapeAudio {
       }
     }
 
+    this.playing = true
     this.post({ type: "play", playing: true })
   }
 
@@ -137,6 +140,20 @@ export class SoundscapeAudio {
           this.section = data.section
           this.onSection(data.section)
         }
+      } else if (data.type === "meditation-strike") {
+        if (!this.playing || data.theme !== this.theme) return
+        const context = this.context
+        const stamp = context.getOutputTimestamp?.()
+        const time =
+          stamp?.performanceTime && stamp.contextTime !== undefined
+            ? stamp.performanceTime + (data.time - stamp.contextTime) * 1000
+            : performance.now() +
+              (data.time -
+                context.currentTime +
+                context.baseLatency +
+                (context.outputLatency ?? 0)) *
+                1000
+        this.meditationStrike = { time, strength: data.strength }
       } else if (data.type === "preview" && this.preview?.request === data.request) {
         if (data.audio) this.playPreview(this.preview, data.audio)
         else this.stopPreview()
@@ -237,10 +254,13 @@ export class SoundscapeAudio {
   }
 
   pause() {
+    this.playing = false
+    this.meditationStrike = null
     this.post({ type: "play", playing: false })
   }
 
   setTheme(theme: SceneId) {
+    this.meditationStrike = null
     this.stopPreview()
     this.theme = theme
     this.section = -1

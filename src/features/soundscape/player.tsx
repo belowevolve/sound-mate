@@ -425,6 +425,8 @@ export function SoundscapePlayer() {
           meditationVariant={settings.meditationVariant}
           transport={transport}
           hasSession={Boolean(active)}
+          audio={audio}
+          volume={mix.volume}
           togglePlayback={togglePlayback}
           regenerateVariation={shuffleSeed}
           chooseScene={chooseTheme}
