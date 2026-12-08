@@ -32,13 +32,20 @@ function Slider({
       {...props}
     >
       <SliderControl className="relative flex min-h-6 w-full touch-none items-center select-none data-disabled:opacity-50 data-vertical:h-full data-vertical:min-h-40 data-vertical:w-auto data-vertical:flex-col">
-        <SliderTrack className="relative grow overflow-hidden rounded-full bg-muted select-none data-horizontal:h-1 data-horizontal:w-full data-vertical:h-full data-vertical:w-1">
-          <SliderIndicator className="bg-primary select-none data-horizontal:h-full data-vertical:w-full" />
+        <SliderTrack
+          data-slot="slider-track"
+          className="relative grow overflow-hidden rounded-full bg-muted select-none data-horizontal:h-1 data-horizontal:w-full data-vertical:h-full data-vertical:w-1"
+        >
+          <SliderIndicator
+            data-slot="slider-indicator"
+            className="bg-primary select-none data-horizontal:h-full data-vertical:w-full"
+          />
         </SliderTrack>
         {Array.from({ length: thumbCount }, (_, index) => (
           <SliderThumb
             key={index}
             index={index}
+            data-slot="slider-thumb"
             aria-label={thumbCount === 1 ? label : undefined}
             className="relative block size-3 shrink-0 rounded-full border border-ring bg-background ring-ring/50 transition-[color,box-shadow] select-none after:absolute after:-inset-2 hover:ring-3 active:ring-3 disabled:pointer-events-none disabled:opacity-50 has-focus-visible:ring-3"
           />
