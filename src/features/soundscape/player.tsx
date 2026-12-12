@@ -184,6 +184,21 @@ function canPrefetch() {
   return !connection?.saveData && (!connection?.effectiveType || connection.effectiveType === "4g")
 }
 
+// Keep the tab bar anchored while the SDK sheet tracks the active panel's natural size.
+function fitPanel(panel: HTMLDivElement | null) {
+  const drawer = panel?.closest<HTMLElement>('[data-studio="drawer"]')
+  const content = panel?.firstElementChild
+  if (!panel || !drawer || !content) return
+  const observer = new ResizeObserver(([entry]) => {
+    if (!panel.hasAttribute("data-selected")) return
+    const height =
+      drawer.offsetHeight - panel.offsetHeight + Math.ceil(entry.borderBoxSize[0].blockSize)
+    drawer.style.setProperty("--panel-size", `min(${height}px, var(--panel-limit))`)
+  })
+  observer.observe(content)
+  return () => observer.disconnect()
+}
+
 export function SoundscapePlayer() {
   // Keep the audio session alive between React renders.
   const queuedSeed = useRef<number | null>(null)
@@ -512,7 +527,7 @@ export function SoundscapePlayer() {
               }}
             >
               <div data-studio="settings-panels">
-                <TabsPanel value="mixer" data-studio="tab-panel">
+                <TabsPanel ref={fitPanel} value="mixer" data-studio="tab-panel">
                   <section data-studio="tracks" aria-label="Track mixer">
                     <div data-studio="master">
                       <MixControl control="volume" mix={mix} onChange={change} />
@@ -607,7 +622,7 @@ export function SoundscapePlayer() {
                     </div>
                   </section>
                 </TabsPanel>
-                <TabsPanel value="output" data-studio="tab-panel">
+                <TabsPanel ref={fitPanel} value="output" data-studio="tab-panel">
                   <section data-studio="live" aria-labelledby="live-heading">
                     <div data-studio="panel-header">
                       <div data-studio="panel-heading">
@@ -654,7 +669,7 @@ export function SoundscapePlayer() {
                     </div>
                   </section>
                 </TabsPanel>
-                <TabsPanel value="session" data-studio="tab-panel">
+                <TabsPanel ref={fitPanel} value="session" data-studio="tab-panel">
                   <SessionControls
                     settings={settings}
                     update={updateSettings}
@@ -667,7 +682,7 @@ export function SoundscapePlayer() {
                     shuffleSeed={shuffleSeed}
                   />
                 </TabsPanel>
-                <TabsPanel value="track" data-studio="tab-panel">
+                <TabsPanel ref={fitPanel} value="track" data-studio="tab-panel">
                   <section
                     data-studio="track-details"
                     data-layer={selected}

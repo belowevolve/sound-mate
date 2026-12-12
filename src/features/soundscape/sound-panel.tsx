@@ -70,7 +70,7 @@ export function SoundPanel({
       <Drawer
         {...props}
         driver="pointer"
-        physics={{ response: 0.31, dampingRatio: 1, velocityHorizon: 220, minFlingVelocity: 0.12 }}
+        physics={{ momentumDampingRatio: 1, velocityHorizon: 180 }}
       >
         <DrawerTrigger render={trigger} />
         <DrawerBackdrop data-studio="drawer-backdrop" className="fixed inset-0" />

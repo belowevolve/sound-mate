@@ -1,8 +1,8 @@
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible"
 import { useId } from "react"
-import { ChevronDown } from "lucide-react"
+import { ChevronDown, Upload } from "lucide-react"
 import { Button } from "@/shared/ui/button"
-import { Input } from "@/shared/ui/input"
+import { FileInput, FileInputTrigger } from "@ui-sdk/react/file-input"
 import { sampleLimits, type SampleSlot } from "./protocol"
 
 type Example = { file: string; note?: number }
@@ -48,7 +48,6 @@ export function RecordingImport({
   toggleIsolated: () => void
   remove: () => void
 }) {
-  const inputId = useId()
   const guideId = useId()
   const example = examples[slot]
   const exampleUrl =
@@ -56,23 +55,22 @@ export function RecordingImport({
 
   return (
     <div data-studio="import">
-      <label htmlFor={inputId} className="text-xs font-medium">
-        {busy ? "Importing…" : loaded ? "Replace your recording" : "Import your recording"}
-      </label>
-      <Input
-        id={inputId}
-        aria-describedby={guideId}
-        type="file"
-        data-studio="file-input"
+      <FileInput
         accept="audio/*,.wav,.mp3,.ogg,.flac,.aif,.aiff"
         disabled={busy}
-        onChange={(event) => {
-          const file = event.currentTarget.files?.[0]
-          // Clearing the picker lets the same file be selected again.
-          event.currentTarget.value = ""
+        value={[]}
+        onValueChange={([file]) => {
           if (file) load(file)
         }}
-      />
+      >
+        <FileInputTrigger
+          render={<Button variant="outline" className="w-full" />}
+          aria-describedby={guideId}
+        >
+          <Upload aria-hidden="true" />
+          {busy ? "Importing…" : loaded ? "Replace your recording" : "Import your recording"}
+        </FileInputTrigger>
+      </FileInput>
       <p className="text-xs text-muted-foreground" id={guideId}>
         {instructions[slot]} Files stay in this tab. The player uses the first {sampleLimits[slot]}{" "}
         s.

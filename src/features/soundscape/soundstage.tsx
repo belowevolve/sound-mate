@@ -1,10 +1,13 @@
 import { SoundPanel } from "./sound-panel"
 import { Button } from "@/shared/ui/button"
 import {
-  SegmentedControl,
-  SegmentedControlItem,
-  SegmentedControlIndicator,
-} from "@ui-sdk/react/segmented-control"
+  Carousel,
+  CarouselContent,
+  CarouselIndicator,
+  CarouselIndicatorGroup,
+  CarouselItem,
+  CarouselViewport,
+} from "@ui-sdk/react/carousel"
 import { useEffect, useEffectEvent, useState, type ReactNode, type RefObject } from "react"
 import { Clock3, LoaderCircle, Maximize, Minimize, Pause, Play, Shuffle } from "lucide-react"
 import { StageArt } from "./stage-art"
@@ -108,6 +111,7 @@ export function Soundstage({
   const [variation, setVariation] = useState(false)
   const selected = pendingScene ?? sceneFor(scene, meditationVariant)
   const current = recordings[selected]
+  const meditation = current.theme === 1 ? current : recordings[sceneFor(1, meditationVariant)]
   const playing = transport === "playing"
   const loading = transport === "loading"
   const title = playing ? "Pause" : loading ? "Cancel loading" : hasSession ? "Resume" : "Play"
@@ -177,21 +181,6 @@ export function Soundstage({
       <StageArt scene={current.theme} audio={audio} volume={volume} />
       <header data-stage="header">
         <Timer seconds={seconds} setTimer={setTimer} />
-        <SegmentedControl
-          data-stage="modes"
-          aria-label="Listening mode"
-          value={String(current.theme)}
-          onValueChange={(next) => {
-            if (next !== null) chooseScene(Number(next) as ThemeId)
-          }}
-        >
-          <SegmentedControlIndicator />
-          {themeOptions.map(({ label }, id) => (
-            <SegmentedControlItem value={String(id)} key={label}>
-              {label}
-            </SegmentedControlItem>
-          ))}
-        </SegmentedControl>
         <Button
           variant="ghost"
           size="icon"
@@ -204,9 +193,30 @@ export function Soundstage({
         </Button>
       </header>
       <div data-stage="deck">
-        <div data-stage="caption" aria-live="polite">
-          <h1>{current.title}</h1>
-        </div>
+        <Carousel
+          data-stage="caption"
+          aria-label="Listening mode"
+          page={current.theme + 1}
+          onPageChange={(page) => chooseScene((page - 1) as ThemeId)}
+          loop
+        >
+          <CarouselViewport>
+            <CarouselContent>
+              {[recordings[0], meditation, recordings[2]].map(({ theme, title }) => (
+                <CarouselItem key={theme}>
+                  <h1>{title}</h1>
+                </CarouselItem>
+              ))}
+            </CarouselContent>
+          </CarouselViewport>
+          <CarouselIndicatorGroup data-stage="modes" aria-label="Choose mode">
+            {themeOptions.map(({ label }, id) => (
+              <CarouselIndicator key={label} page={id + 1}>
+                {label}
+              </CarouselIndicator>
+            ))}
+          </CarouselIndicatorGroup>
+        </Carousel>
         <div data-stage="controls">
           <Button
             variant="ghost"

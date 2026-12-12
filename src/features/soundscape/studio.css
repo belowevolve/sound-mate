@@ -5,11 +5,6 @@
 [data-studio="drawer"] {
   --drawer-width: min(31.5rem, calc(100vw - 1.5rem));
   --studio-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --paper-dot: radial-gradient(
-    circle,
-    color-mix(in srgb, var(--studio-ink) 10%, transparent) 0.5px,
-    transparent 0.84px
-  );
   --accent-dot: radial-gradient(
     circle,
     color-mix(in srgb, var(--scene-light) 38%, transparent) 0.52px,
@@ -65,12 +60,13 @@
 [data-studio="drawer"] {
   position: fixed;
   inset: 0;
-  translate: none;
   max-width: calc(100vw - 1.5rem);
   display: flex;
   width: var(--drawer-width);
-  height: fit-content;
-  max-height: calc(100dvh - 2rem);
+  --panel-limit: calc(100dvh - 2rem);
+  height: var(--panel-size, fit-content);
+  max-height: var(--panel-limit);
+  transition: height 320ms cubic-bezier(0.32, 0.08, 0.2, 1);
   flex-direction: column;
   gap: 0;
   margin: auto;
@@ -85,6 +81,7 @@
 }
 
 [data-studio="drawer"][data-presentation="dialog"] {
+  translate: none;
   animation-duration: 230ms;
   animation-timing-function: var(--studio-ease);
 }
@@ -100,16 +97,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.9rem 1rem 0.67rem 1.15rem;
-}
-
-[data-studio="drawer-header"]::before {
-  position: absolute;
-  inset: 0;
-  background: var(--accent-dot) center / 4px 4px;
-  mask-image: radial-gradient(ellipse at 85% 0%, rgb(0 0 0 / 60%), transparent 73%);
-  pointer-events: none;
-  content: "";
+  padding: 0.8rem 0.65rem 0.55rem 1.15rem;
 }
 
 [data-studio="drawer-header"] h2 {
@@ -144,6 +132,7 @@
 }
 
 [data-studio="settings-panels"] {
+  flex: 1 1 auto;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -151,24 +140,15 @@
   overflow: hidden;
 }
 
-/* Keep navigation anchored as tabs change. Focus has seven mixer tracks. */
-[data-presentation="dialog"] [data-studio="settings-panels"] {
-  block-size: 20rem;
-}
-
-[data-presentation="dialog"][data-scene="0"] [data-studio="settings-panels"] {
-  block-size: 28rem;
-}
-
 [data-studio="tab-panel"] {
   max-block-size: 100%;
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
   scroll-padding-block: 0.7rem;
-  transition: opacity 140ms;
+  transition: opacity 180ms;
 }
 
 [data-studio="tab-panel"][data-starting-style] {
@@ -488,9 +468,7 @@
   flex: none;
   padding: 0.42rem 0.62rem;
   border-top: 1px solid var(--studio-line);
-  background:
-    var(--paper-dot) center / 4px 4px,
-    var(--studio-surface);
+  background: var(--studio-surface);
 }
 
 [data-studio="inspector-tabs"] button {
@@ -650,31 +628,6 @@
   height: 0;
 }
 
-[data-studio="file-input"] {
-  height: 2.3rem;
-  padding: 0 0.6rem 0 0;
-  color: var(--studio-muted);
-  font-size: 0.75rem;
-  cursor: pointer;
-}
-
-[data-studio="file-input"]::file-selector-button {
-  height: 100%;
-  margin-inline-end: 0.65rem;
-  padding-inline: 0.75rem;
-  border-inline-end: 1px solid var(--studio-line);
-  background: var(--studio-raised);
-  color: var(--studio-ink);
-  font-size: inherit;
-  font-weight: 580;
-  cursor: inherit;
-}
-
-[data-studio="file-input"]:hover::file-selector-button {
-  background: color-mix(in srgb, var(--scene-ink) 12%, var(--studio-raised));
-  transition: background-color 200ms;
-}
-
 [data-studio="sample-row"] {
   margin-inline: -0.4rem;
   padding: 0.15rem 0.4rem;
@@ -727,10 +680,6 @@
   }
   [data-studio="drawer"] {
     border-radius: 1.13rem;
-  }
-
-  [data-studio="drawer-header"] {
-    padding: 0.8rem 0.9rem 0.68rem;
   }
 
   [data-studio="inspector-tabs"] {
@@ -818,12 +767,13 @@
 [data-studio="drawer"][data-slot="drawer-content"],
 [data-studio="select-popup"][data-presentation="sheet"] {
   --sheet-backdrop: rgb(0 0 0 / 46%);
+  --panel-limit: min(90dvh, var(--available-height, 90dvh));
   position: relative;
   inset: auto;
   margin: 0 auto;
   width: 100%;
   max-width: 100%;
-  max-height: min(90dvh, var(--available-height, 90dvh));
+  max-height: var(--panel-limit);
   border-radius: 1.45rem 1.45rem 0 0;
   padding-bottom: env(safe-area-inset-bottom);
 }
@@ -834,7 +784,7 @@
   width: 2.4rem;
   height: 4px;
   flex: none;
-  margin: 0.64rem auto 0.24rem;
+  margin: 0.72rem auto 0.48rem;
   border-radius: 4px;
   background: var(--studio-muted);
   opacity: 0.5;
@@ -842,6 +792,9 @@
 [data-studio="select-popup"][data-presentation="sheet"] [role="option"] {
   min-height: 3rem;
   padding-inline: 1.1rem;
+}
+[data-slot="drawer-content"] [data-studio="drawer-header"] {
+  padding-top: 0;
 }
 [data-studio="drawer"][data-slot="drawer-content"] [data-studio="inspector-tabs"] {
   min-height: 3.4rem;

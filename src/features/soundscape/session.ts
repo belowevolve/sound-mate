@@ -17,9 +17,9 @@ export type SceneId = ThemeId | 3 | 4
 export type MeditationVariant = "bowls" | "forest" | "handpan"
 
 export const meditationVariants = [
+  { value: "handpan", label: "Handpan" },
   { value: "bowls", label: "Singing bowls" },
   { value: "forest", label: "Quiet forest" },
-  { value: "handpan", label: "Handpan" },
 ] as const
 
 export function isMeditationVariant(value: unknown): value is MeditationVariant {
@@ -94,7 +94,7 @@ export const defaultSession: SessionPreferences = {
   seed: "84291",
   opening: "auto",
   theme: 0,
-  meditationVariant: "bowls",
+  meditationVariant: meditationVariants[0].value,
   direction: 0,
   mood: 0,
   motifs: 0,
@@ -105,7 +105,7 @@ export const defaultSession: SessionPreferences = {
   avoidRepeats: true,
 }
 
-const storageKey = "belowevolve:session:v1"
+const storageKey = "sound-mate:session:v2"
 const lastOpeningKey = "belowevolve:last-opening:v1"
 export const maxSeed = 0xffffffff
 
@@ -124,10 +124,13 @@ function integer(value: unknown, min: number, max: number, fallback: number) {
 
 export function readSession(): SessionPreferences {
   try {
+    const current = localStorage.getItem(storageKey)
     const saved: Partial<SessionPreferences> | null = JSON.parse(
-      localStorage.getItem(storageKey) ?? "null",
+      current ?? localStorage.getItem("belowevolve:session:v1") ?? "null",
     )
     if (!saved) return { ...defaultSession }
+    // The first version automatically persisted bowls, even before a first listen.
+    if (!current && saved.meditationVariant === "bowls") delete saved.meditationVariant
     return {
       seedMode: saved.seedMode === "fixed" ? "fixed" : "new",
       seed:
