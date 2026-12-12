@@ -415,9 +415,7 @@ impl Scene {
                 {
                     lead.trigger(source, rate, 0, 1.0);
                     self.last_strike = elapsed;
-                    if matches!(self.recipe.score, Score::Classic) {
-                        strike = 1.0;
-                    }
+                    strike = 1.0;
                 }
                 self.last_figure = elapsed;
                 self.wait_extra = f64::from(self.random.next()) * self.recipe.spacing_variation;
@@ -466,9 +464,7 @@ impl Scene {
                 && (source != Source::Imported || lead.has_import())
             {
                 lead.trigger(source, rate, note.pitch, note.touch);
-                if matches!(self.recipe.score, Score::Handpan) {
-                    strike = note.touch;
-                }
+                strike = note.touch;
             }
             playing.next += 1;
             if playing.next == playing.figure.len {

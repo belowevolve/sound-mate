@@ -6,7 +6,7 @@ export type Frame = {
   pointer: Float32Array
   drops: Float32Array
   signal: Float32Array
-  center: number
+  pulses: Float32Array
 }
 
 export function createFields(canvas: HTMLCanvasElement) {
@@ -32,6 +32,7 @@ export function createFields(canvas: HTMLCanvasElement) {
   }
   gl.linkProgram(program)
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    console.warn("Stage shader could not link", gl.getProgramInfoLog(program))
     gl.deleteProgram(program)
     return
   }
@@ -42,7 +43,7 @@ export function createFields(canvas: HTMLCanvasElement) {
     signal = uniform("signal[0]"),
     pointer = uniform("pointer"),
     drops = uniform("drops[0]"),
-    center = uniform("center")
+    pulses = uniform("pulses[0]")
   gl.enable(gl.BLEND)
   gl.blendFunc(gl.ONE, gl.ONE)
   gl.clearColor(9 / 255, 10 / 255, 14 / 255, 1)
@@ -86,7 +87,7 @@ export function createFields(canvas: HTMLCanvasElement) {
     draw(frame: Frame) {
       gl.clear(gl.COLOR_BUFFER_BIT)
       gl.uniform1f(time, frame.time)
-      gl.uniform1f(center, frame.center)
+      gl.uniform4fv(pulses, frame.pulses)
       gl.uniform3fv(signal, frame.signal)
       gl.uniform3fv(pointer, frame.pointer)
       gl.uniform4fv(drops, frame.drops)

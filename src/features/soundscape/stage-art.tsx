@@ -6,30 +6,34 @@ import { StageMotion, landing } from "./stage-motion"
 import { createFields, type Frame } from "./stage-fields"
 
 const channels: Layer[][] = [
-  ["kick", "bass", "snare"],
-  ["bowls", "forestAmbience", "handpan"],
-  ["sleepPiano", "shore", "sleepRoom"],
+  ["kick", "snare", "hats"],
+  ["bass"],
+  ["keys", "pad", "texture"],
+  ["bowls", "bowlResonance"],
+  ["meditationAir", "forestAmbience", "forestBirds"],
+  ["handpan", "handpanStrings"],
+  ["sleepPiano"],
+  ["shore"],
+  ["sleepRoom"],
 ]
 const indices = channels.map((row) => row.map((key) => layerKeys.indexOf(key)))
 
 export function StageArt({
-  immersive,
   scene,
   audio,
   volume,
 }: {
-  immersive: boolean
   scene: ThemeId
   audio: RefObject<SoundscapeAudio | null>
   volume: number
 }) {
   const element = useRef<HTMLCanvasElement>(null)
-  const controls = useRef({ scene, volume, immersive })
+  const controls = useRef({ scene, volume })
   const refresh = useRef<() => void>(() => {})
   useEffect(() => {
-    controls.current = { scene, volume, immersive }
+    controls.current = { scene, volume }
     refresh.current()
-  }, [scene, volume, immersive])
+  }, [scene, volume])
 
   useEffect(() => {
     const canvas = element.current
@@ -43,7 +47,7 @@ export function StageArt({
       signal: new Float32Array(9),
       pointer: new Float32Array(3),
       drops: new Float32Array(16),
-      center: 0,
+      pulses: new Float32Array(8),
     }
     let previous = performance.now(),
       request = 0
@@ -52,55 +56,54 @@ export function StageArt({
       landingIndex = 0
     let width = 0,
       height = 0
-    let lastStrike: SoundscapeAudio["meditationStrike"] = null
+
     const cursor = { x: 0, y: 0, strength: 0 }
 
     function drop(x: number, y: number, age: number, strength: number) {
       const offset = 4 * (dropIndex++ % 4)
       frame.drops.set([x, y, age, strength], offset)
     }
-    function updateWater(delta: number, now: number, active: boolean) {
+    function updateWater(delta: number, active: boolean) {
       for (let i = 2; i < frame.drops.length; i += 4) {
         frame.drops[i] += delta
         if (frame.drops[i] > 4.4) frame.drops[i + 1] = 0
       }
       if (!active || motion.matches) return
-      const strike = audio.current?.meditationStrike
-      if (strike && strike !== lastStrike) {
-        lastStrike = strike
-        if (now - strike.time < 350) {
-          const [x, y] = landing(landingIndex++, width, height, frame.center)
-          drop(x, y, (now - strike.time) / 1000, Math.min(0.7, Math.sqrt(strike.strength)))
-          nextDrop = frame.time + 3.6
-        }
-      }
       if (frame.time >= nextDrop) {
-        const [x, y] = landing(landingIndex++, width, height, frame.center)
+        const [x, y] = landing(landingIndex++, width, height, height / 2)
         drop(x, y, -0.98, 0.56)
         nextDrop = frame.time + 4.2 + 0.72 * Math.sin(landingIndex * 2.35)
       }
     }
-    function baseline() {
-      return height * (width < 736 && width < height ? 0.435 : 0.403)
-    }
-    function draw(delta: number, now: number) {
-      const { scene, volume, immersive } = controls.current
+    function draw(elapsed: number, now: number) {
+      // Limit jumps in ambient motion, but keep audio envelopes on real time.
+      const delta = Math.min(0.05, elapsed)
+      const { scene, volume } = controls.current
       frame.time += delta
-      const target = immersive ? height / 2 : baseline()
-      const shift = (target - frame.center) * (motion.matches ? 1 : 1 - Math.exp(-delta * 5))
-      frame.center += shift
-      for (let i = 1; i < frame.drops.length; i += 4) frame.drops[i] += shift
       movement.advance(scene, delta, motion.matches)
-      const levels = audio.current?.levels
-      for (let mode = 0; mode < 3; mode++) {
-        for (let i = 0; i < 3; i++) {
-          const index = mode * 3 + i
-          const energy = Math.min(
-            1,
-            Math.sqrt(((levels?.[indices[mode][i]] ?? 0) * volume) / 100) * 4.5,
-          )
-          const speed = energy > frame.signal[index] ? 6 : 2.3
-          frame.signal[index] += (energy - frame.signal[index]) * (1 - Math.exp(-delta * speed))
+      const session = audio.current
+      const levels = session?.levels
+      for (let i = 0; i < indices.length; i++) {
+        let peak = 0
+        for (const channel of indices[i]) peak = Math.max(peak, levels?.[channel] ?? 0)
+        const energy = Math.min(1, Math.sqrt((peak * volume) / 100) * 4.5)
+        const speed = energy > frame.signal[i] ? 12 : 3
+        frame.signal[i] += (energy - frame.signal[i]) * (1 - Math.exp(-delta * speed))
+      }
+      updateWater(elapsed, scene === 1)
+      for (let i = 0; i < frame.pulses.length; i += 2) frame.pulses[i] += elapsed
+      for (let hit = session?.onsets.take(now); hit; hit = session?.onsets.take(now)) {
+        const age = (now - hit.time) / 1000
+        const power = Math.sqrt(hit.strength)
+        if (hit.scene === 0 || hit.scene === 2) {
+          const index = hit.scene === 0 ? 0 : 6
+          if (index === 0) frame.pulses.copyWithin(2, 0, 4)
+          frame.pulses[index] = age
+          frame.pulses[index + 1] = Math.min(1, power * 2.7)
+        } else if (scene === 1) {
+          const [x, y] = landing(landingIndex++, width, height, height / 2)
+          drop(x, y, age, Math.min(0.7, power * 1.35))
+          nextDrop = frame.time + 3.6
         }
       }
       const follow = 1 - Math.exp(-delta * 9)
@@ -108,12 +111,11 @@ export function StageArt({
       frame.pointer[1] += (cursor.y - frame.pointer[1]) * follow
       frame.pointer[2] += (cursor.strength - frame.pointer[2]) * follow
       cursor.strength *= Math.exp(-delta * 1.9)
-      updateWater(delta, now, scene === 1)
       fields?.draw(frame)
     }
     function tick(now: number) {
       request = requestAnimationFrame(tick)
-      draw(Math.max(0, Math.min(0.05, (now - previous) / 1000)), now)
+      draw(Math.max(0, (now - previous) / 1000), now)
       previous = now
     }
     function sync() {
@@ -132,7 +134,6 @@ export function StageArt({
       if (!w || !h) return
       width = w
       height = h
-      frame.center = controls.current.immersive ? h / 2 : baseline()
       fields.resize(w, h)
       sync()
     }

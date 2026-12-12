@@ -309,7 +309,7 @@ pub struct Engine {
     bass_filter: f32,
     texture: Textures,
     levels: [f32; LAYERS],
-    meditation_strike: Option<(usize, f32)>,
+    visual_onset: Option<(usize, f32)>,
     target: Mix,
     mix: Mix,
     playing: bool,
@@ -369,7 +369,7 @@ impl Engine {
             bass_filter: 0.0,
             texture: Textures::new(Clip::rain(), Clip::leaves()),
             levels: [0.0; LAYERS],
-            meditation_strike: None,
+            visual_onset: None,
             target: Mix::default(),
             mix: Mix::default(),
             playing: false,
@@ -636,15 +636,15 @@ impl Engine {
         &self.levels
     }
 
-    /// Sample offset and strength of the most recent meditation strike in the rendered block.
-    pub fn meditation_strike(&self) -> Option<(usize, f32)> {
-        self.meditation_strike
+    /// Sample offset and strength of the most recent audible note or hit in the rendered block.
+    pub fn visual_onset(&self) -> Option<(usize, f32)> {
+        self.visual_onset
     }
 
     /// Render into the host buffer and report fresh peaks for this block.
     pub fn render(&mut self, output: &mut [[f32; 2]]) {
         self.levels.fill(0.0);
-        self.meditation_strike = None;
+        self.visual_onset = None;
         for (index, frame) in output.iter_mut().enumerate() {
             *frame = self.render_frame(index);
         }
@@ -656,7 +656,8 @@ impl Engine {
     }
 
     // Choose musical events at each swung sixteenth, independently of audio block size.
-    fn advance_step(&mut self) {
+    fn advance_step(&mut self) -> f32 {
+        let mut onset = 0.0_f32;
         let lofi = self.theme.target == Theme::LoFi;
         let bar = self.step / STEPS_PER_BAR;
         let position = self.step % STEPS_PER_BAR;
@@ -734,34 +735,47 @@ impl Engine {
                 hits.add(part, weight);
             }
             let half_time = weights[Mood::SlowBreaks as usize] > 0.0;
-            self.play_break_step(position, hits, half_time);
+            onset = self.play_break_step(position, hits, half_time)
+                * self.dynamics.drums
+                * self.palette.drums;
         }
         if self.theme.keeps_beat() && self.mood != Mood::Rest {
-            self.play_bass_step(bar, position, detail * (1.0 - space));
+            let bass = self.play_bass_step(bar, position, detail * (1.0 - space));
+            onset = onset.max(bass * self.dynamics.bass * self.palette.bass);
         }
         if lofi
             && let Some((note, velocity)) = self.motifs.note(bar, position)
             && let Some(source) = self.selected_sources[SampleSlot::Keys as usize]
         {
             self.piano.trigger(source, self.rate, note, velocity);
+            onset = onset.max(velocity * self.target.keys * self.palette.keys);
         }
 
         self.step += 1;
         // Straight quarter-beats anchor the pattern. Delay the off-sixteenths slightly.
         self.next_step = self.step as f64 / 4.0 + if self.step % 2 == 1 { 0.02 } else { 0.0 };
+        onset * self.target.volume
     }
 
     // Recorded soft hits keep their own attack and spectral character.
-    fn play_break_step(&mut self, step: usize, Hits { kick, snare, hat }: Hits, half_time: bool) {
+    fn play_break_step(
+        &mut self,
+        step: usize,
+        Hits { kick, snare, hat }: Hits,
+        half_time: bool,
+    ) -> f32 {
+        let mut onset = 0.0_f32;
         if kick >= MINIMUM_HIT
             && let Some(source) = self.selected_sources[SampleSlot::Kick as usize]
         {
             self.kick.trigger(source, self.rate, 1.0, kick);
+            onset = kick * self.target.kick;
         }
 
         if snare >= MINIMUM_HIT
             && let Some(source) = self.selected_sources[SampleSlot::Snare as usize]
         {
+            onset = onset.max(snare * self.target.snare);
             let backbeat = matches!(step, 4 | 12) || (half_time && step == 8);
             if source != Source::Imported && !backbeat {
                 self.ghost_snare
@@ -774,15 +788,17 @@ impl Engine {
         if hat >= MINIMUM_HIT
             && let Some(source) = self.selected_sources[SampleSlot::Hat as usize]
         {
+            onset = onset.max(hat * self.target.hats * 0.5);
             if source != Source::Imported && step % 4 != 2 {
                 self.ghost_hat.trigger(source, self.rate, 1.0, hat.sqrt());
             } else {
                 self.hats.trigger(source, self.rate, 1.0, hat);
             }
         }
+        onset
     }
 
-    fn play_bass_step(&mut self, bar: usize, position: usize, detail: f32) {
+    fn play_bass_step(&mut self, bar: usize, position: usize, detail: f32) -> f32 {
         // Let acoustic decay fill alternate bars instead of retriggering each downbeat.
         let note = self.chord.bass;
         let (note, gain) = match position {
@@ -792,9 +808,9 @@ impl Engine {
             }
             14 => {
                 self.bass_open = false;
-                return;
+                return 0.0;
             }
-            _ => return,
+            _ => return 0.0,
         };
         if let Some(source) = self.selected_sources[SampleSlot::Bass as usize] {
             let root = match source {
@@ -806,6 +822,9 @@ impl Engine {
                 .trigger(source, self.rate, frequency(note) / frequency(root), gain);
             self.last_bass_note = Some(self.chord.bass);
             self.bass_open = true;
+            gain * self.target.bass
+        } else {
+            0.0
         }
     }
 
@@ -825,17 +844,25 @@ impl Engine {
             .map_or(self.mood, |settings| settings.mood);
         self.palette
             .follow(next_mood.palette(), self.arrangement_smoothing);
-        if self.beat >= self.next_step {
-            self.advance_step();
-        }
+        let beat = if self.beat >= self.next_step {
+            self.advance_step()
+        } else {
+            0.0
+        };
         let dt = self.rate.recip();
         let gains = self.theme.advance(dt);
         let lofi = gains[0];
         let ambient = self
             .ambient
             .render(self.rate, self.theme.target, gains, &self.target);
-        if self.playing && ambient.strike > 0.0 {
-            self.meditation_strike = Some((offset, ambient.strike));
+        // Keep the visual clock on the selected source during a crossfade.
+        let onset = if self.theme.target == Theme::LoFi {
+            beat * lofi
+        } else {
+            ambient.strike
+        };
+        if self.playing && onset > 0.0 {
+            self.visual_onset = Some((offset, onset));
         }
         self.played_frames += 1;
         self.beat += f64::from(self.mix.tempo * dt / 60.0);
@@ -953,5 +980,43 @@ impl Engine {
         self.side_low += (side - self.side_low) * self.side_cut;
         let side = side - self.side_low;
         [mid + side, mid - side].map(|sample| (sample * 2.15).tanh() * self.mix.volume * playback)
+    }
+}
+
+#[cfg(all(test, not(feature = "external-banks")))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_soundscape_reports_audible_onsets_at_block_offsets() {
+        for theme in [
+            Theme::LoFi,
+            Theme::Meditation,
+            Theme::Sleep,
+            Theme::MeditationForest,
+            Theme::MeditationHandpan,
+        ] {
+            let mut engine = Engine::new(8_000.0, 44821);
+            engine.set_theme(theme);
+            engine.set_playing(true);
+            let mut block = [[0.0; 2]; 128];
+            let mut hits = 0;
+            for _ in 0..1_250 {
+                engine.render(&mut block);
+                if let Some((offset, strength)) = engine.visual_onset() {
+                    assert!(offset < block.len() && strength > 0.0);
+                    hits += 1;
+                }
+            }
+            assert!(hits > 0, "missing onset for scene {}", theme as u8);
+            engine.set_mix(Mix {
+                volume: 0.0,
+                ..Mix::default()
+            });
+            for _ in 0..500 {
+                engine.render(&mut block);
+                assert!(engine.visual_onset().is_none());
+            }
+        }
     }
 }

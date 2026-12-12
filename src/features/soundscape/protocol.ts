@@ -71,7 +71,7 @@ export type AudioCommand =
   | ({ type: "preview"; request: number } & PreviewSelection)
 
 export type AudioEvent =
-  | { type: "meditation-strike"; time: number; strength: number; theme: SceneId }
+  | { type: "visual-onset"; time: number; strength: number; theme: SceneId }
   | { type: "bank-ready"; slot: BankSlot; ok: boolean }
   | { type: "ready" }
   | { type: "levels"; values: number[]; section: number; theme: SceneId }

@@ -1,3 +1,4 @@
+import { OnsetQueue } from "./onsets"
 import engineUrl from "./engine.wasm?url&no-inline"
 import processorUrl from "./processor.ts?worker&url"
 import { banks, fetchBank } from "./banks"
@@ -68,7 +69,7 @@ export class SoundscapeAudio {
   private downloads = new AbortController()
   private bankLoads = new Map<BankSlot, Promise<void>>()
   private bankCallbacks = new Map<BankSlot, (ok: boolean) => void>()
-  meditationStrike: { time: number; strength: number } | null = null
+  readonly onsets = new OnsetQueue()
   private timerRevision = 0
   private timerSeconds = 0
   private onCountdown: (seconds: number) => void
@@ -228,8 +229,8 @@ export class SoundscapeAudio {
           this.section = data.section
           this.onSection(data.section)
         }
-      } else if (data.type === "meditation-strike") {
-        if (!this.playing || data.theme !== this.theme) return
+      } else if (data.type === "visual-onset") {
+        if (!this.playing || !this.mix.volume || data.theme !== this.theme) return
         const context = this.context
         const stamp = context.getOutputTimestamp?.()
         const time =
@@ -238,14 +239,17 @@ export class SoundscapeAudio {
             : performance.now() +
               (data.time -
                 context.currentTime +
-                context.baseLatency +
+                (context.baseLatency ?? 0) +
                 (context.outputLatency ?? 0)) *
                 1000
-        this.meditationStrike = { time, strength: data.strength }
+        this.onsets.push({ time, strength: data.strength, scene: data.theme })
       } else if (data.type === "countdown") {
         if (!data.seconds) this.stopPreview()
         if (data.revision === this.timerRevision) {
-          if (!data.seconds) this.playing = false
+          if (!data.seconds) {
+            this.playing = false
+            this.onsets.clear()
+          }
           this.onCountdown(data.seconds)
         }
         if (!data.seconds && this.playing && data.revision !== this.timerRevision) {
@@ -362,13 +366,13 @@ export class SoundscapeAudio {
   }
 
   pause() {
-    this.meditationStrike = null
+    this.onsets.clear()
     this.playing = false
     this.post({ type: "play", playing: false })
   }
 
   setTheme(theme: SceneId) {
-    this.meditationStrike = null
+    this.onsets.clear()
     this.stopPreview()
     this.theme = theme
     this.changeOpening?.()
@@ -379,6 +383,7 @@ export class SoundscapeAudio {
   setMix(mix: Mix) {
     this.previewLevel.gain.setTargetAtTime(mix.volume / 100, this.context.currentTime, 0.02)
     this.mix = mix
+    if (!mix.volume) this.onsets.clear()
     this.post({ type: "mix", mix })
   }
 

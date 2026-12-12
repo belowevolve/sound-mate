@@ -30,14 +30,14 @@
   align-items: center;
   padding: max(1.5rem, 4svh, env(safe-area-inset-top)) var(--gutter) 0;
 }
-[data-stage="header"] nav,
+[data-stage="modes"],
 [data-stage="caption"],
 [data-stage="controls"] {
   display: flex;
   align-items: center;
   justify-content: center;
 }
-[data-studio="stage"] button {
+:is([data-stage="header"], [data-stage="modes"], [data-stage="controls"]) > button {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -45,6 +45,7 @@
   height: 2.8rem;
   min-width: 2.8rem;
   font: inherit;
+  --button-icon-size: 1.35rem;
   color: rgb(237 236 231 / 70%);
   transition:
     color 0.16s,
@@ -53,49 +54,54 @@
   border-radius: 50%;
   touch-action: manipulation;
 }
-[data-studio="stage"] button:focus-visible {
+:is([data-stage="header"], [data-stage="modes"], [data-stage="controls"]) > button:focus-visible {
   outline: 1.5px solid var(--scene-light);
   outline-offset: 3px;
 }
-[data-studio="stage"] button svg {
+:is([data-stage="header"], [data-stage="modes"], [data-stage="controls"]) > button svg {
   width: 1.35rem;
   height: 1.35rem;
   stroke-width: 1.55;
 }
-[data-studio="stage"] button:active {
+:is([data-stage="header"], [data-stage="modes"], [data-stage="controls"]) > button:active {
   transform: scale(0.94);
 }
-[data-stage="header"] nav {
+[data-stage="modes"] {
+  position: relative;
   gap: clamp(0.8rem, 2.4vw, 2.8rem);
 }
-[data-stage="header"] nav button {
+[data-stage="modes"] button {
   padding: 0 0.45rem;
   border-radius: 0.6rem;
   font-size: 0.876rem;
 }
-[data-stage="header"] nav button[aria-pressed="true"] {
+[data-stage="modes"] [data-checked] {
   color: var(--studio-ink);
 }
-[data-stage="header"] nav button::after {
-  content: "";
+[data-stage="modes"] [data-slot="segmented-control-indicator"] {
   position: absolute;
+  pointer-events: none;
   bottom: 0;
-  left: 50%;
+  left: calc(
+    var(--segmented-control-indicator-left) + var(--segmented-control-indicator-width) / 2
+  );
   width: 5px;
   height: 5px;
+  transform: translateX(-50%);
   border-radius: 50%;
   background: var(--scene-light);
-  transform: translateX(-50%);
-  opacity: 0;
 }
-[data-stage="header"] nav button[aria-pressed="true"]::after {
-  opacity: 1;
+[data-stage="modes"] [data-visible]:not([data-activation-direction="none"]) {
+  transition:
+    left 230ms var(--studio-ease),
+    background-color 200ms;
 }
 [data-stage="view"] {
   justify-self: end;
 }
 [data-stage="header"] [data-stage="timer"] {
   justify-self: start;
+  width: auto;
   gap: 0.55rem;
   font-size: 0.82rem;
   font-variant-numeric: tabular-nums;
@@ -110,23 +116,19 @@
   margin-bottom: max(7svh, 3rem, calc(env(safe-area-inset-bottom) + 2.5rem));
 }
 [data-stage="caption"] {
-  gap: clamp(0.9rem, 2.5vw, 2.8rem);
+  text-shadow: 0 2px 18px var(--studio-base);
 }
 [data-stage="caption"] h1 {
   font: 400 clamp(3rem, 7.8svh, 5.75rem)/1.07 var(--studio-title-font);
   letter-spacing: -0.033em;
-  min-width: 4.15em;
   text-align: center;
-}
-[data-stage="caption"] button svg {
-  width: 1.18rem;
-  height: 1.18rem;
 }
 [data-stage="controls"] {
   gap: clamp(1.5rem, 3vw, 3rem);
   margin-top: clamp(1.25rem, 3.8svh, 3.125rem);
 }
 [data-stage="controls"] [data-studio="play"] {
+  --button-icon-size: 37%;
   width: clamp(4rem, 8.2svh, 5.25rem);
   aspect-ratio: 1;
   height: auto;
@@ -155,13 +157,13 @@
   color: var(--studio-muted);
 }
 [data-stage="deck"],
-[data-stage="header"] nav,
+[data-stage="modes"],
 [data-stage="timer"] {
   transition:
     opacity 0.32s,
     visibility 0.32s;
 }
-[data-immersive="true"] :is([data-stage="deck"], nav, [data-stage="timer"]) {
+[data-immersive="true"] :is([data-stage="deck"], [data-stage="modes"], [data-stage="timer"]) {
   opacity: 0;
   visibility: hidden;
 }
@@ -173,8 +175,10 @@
 }
 [data-stage="times"] button {
   display: grid;
+  color: var(--studio-ink);
   place-items: center;
   min-height: 2.75rem;
+  padding-inline: 0.25rem;
   background: var(--studio-raised);
   border-radius: 0.7rem;
 }
@@ -201,12 +205,12 @@
   margin: 0 1.2rem 1.2rem;
 }
 @media (hover: hover) {
-  [data-studio="stage"] button:hover,
+  :is([data-stage="header"], [data-stage="modes"], [data-stage="controls"]) > button:hover,
   [data-stage="times"] button:hover {
     color: var(--studio-ink);
     background-color: rgb(255 255 255 / 8%);
   }
-  [data-stage="header"] nav button:hover {
+  [data-stage="modes"] button:hover {
     background: none;
   }
   [data-stage="controls"] [data-studio="play"]:hover {
@@ -218,10 +222,10 @@
   [data-stage="header"] {
     padding: max(1rem, env(safe-area-inset-top)) clamp(0.25rem, 3vw, 1rem) 0;
   }
-  [data-stage="header"] nav {
+  [data-stage="modes"] {
     gap: clamp(0rem, 5vw - 1rem, 1.2rem);
   }
-  [data-stage="header"] nav button {
+  [data-stage="modes"] button {
     font-size: clamp(0.74rem, 3.3vw, 0.84rem);
     padding-inline: clamp(0.25rem, 1.65vw, 0.45rem);
   }
@@ -229,9 +233,6 @@
     position: absolute;
     top: 95%;
     font-size: 0.66rem;
-  }
-  [data-stage="caption"] {
-    gap: 2vw;
   }
   [data-stage="caption"] h1 {
     font-size: min(12.5vw, 6.7svh);
@@ -248,16 +249,13 @@
   [data-stage="header"] {
     padding-top: 0.45rem;
   }
-  [data-stage="header"] nav {
+  [data-stage="modes"] {
     gap: 0.3rem;
   }
   [data-stage="deck"] {
     display: flex;
     gap: 2rem;
     margin-bottom: 1rem;
-  }
-  [data-stage="caption"] {
-    gap: 0.3rem;
   }
   [data-stage="caption"] h1 {
     font-size: 2rem;
@@ -274,11 +272,29 @@
     bottom: 105%;
   }
 }
-[data-no-gpu]::before {
+[data-no-gpu]::after {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
   background: radial-gradient(circle, var(--scene-light) 0.75px, transparent 1.18px) 50% / 5px 5px;
   mask-image: radial-gradient(ellipse 75% 17% at 50% 42%, black, transparent);
+}
+
+/* Only the controls need contrast. Let the moving field reach every edge. */
+[data-studio="stage"]::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  background:
+    linear-gradient(to bottom, rgb(9 10 14 / 0.52), transparent 21%),
+    radial-gradient(ellipse 42% 27% at 50% 86%, rgb(9 10 14 / 0.85), transparent);
+  transition: opacity 380ms;
+}
+[data-studio="stage"][data-immersive="true"]::before {
+  opacity: 0;
+}
+[data-stage="header"] {
+  position: relative;
 }

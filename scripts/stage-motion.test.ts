@@ -1,5 +1,19 @@
 import { expect, test } from "bun:test"
+import { OnsetQueue } from "../src/features/soundscape/onsets"
 import { StageMotion, landing } from "../src/features/soundscape/stage-motion"
+
+test("visual hits wait for speaker playback, fire once and skip stale events", () => {
+  const queue = new OnsetQueue()
+  const hit = { scene: 0, strength: 0.4, time: 500 } as const
+  queue.push({ ...hit, time: 100 })
+  queue.push(hit)
+  expect(queue.take(499)).toBeUndefined()
+  expect(queue.take(500)).toEqual(hit)
+  expect(queue.take(516)).toBeUndefined()
+  queue.push({ ...hit, time: 700 })
+  queue.clear()
+  expect(queue.take(700)).toBeUndefined()
+})
 
 test("motion is continuous when redirected and reaches the last scene", () => {
   const motion = new StageMotion(0)
@@ -37,7 +51,7 @@ test("successive drops land apart and stay within the visible water", () => {
     [1440, 900],
     [2560, 1080],
   ]) {
-    const center = h * 0.41
+    const center = h / 2
     let previous = 0
     for (let i = 0; i < 32; i++) {
       const [x, y] = landing(i, w, h, center)

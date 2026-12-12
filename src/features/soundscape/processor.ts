@@ -20,8 +20,8 @@ type AudioExports = {
   memory: WebAssembly.Memory
   audio_init: (rate: number, seed: number) => number
   audio_capacity: () => number
-  audio_meditation_strike_frame: () => number
-  audio_meditation_strike_strength: () => number
+  audio_visual_onset_frame: () => number
+  audio_visual_onset_strength: () => number
   audio_levels: () => number
   audio_render: (frames: number) => void
   audio_play: (playing: number) => void
@@ -325,17 +325,19 @@ class SoundscapeProcessor extends AudioWorkletProcessor {
       const frames = Math.min(this.capacity, left.length - offset)
       const seconds = this.timer.seconds
       this.engine.audio_render(frames)
+      const onset = this.engine.audio_visual_onset_frame()
+      let onsetGain = 0
       for (let index = 0; index < frames; index++) {
         const gain = this.timer.next(this.playing)
+        if (index === onset) onsetGain = gain
         left[offset + index] = this.samples[index * 2] * gain
         right[offset + index] = this.samples[index * 2 + 1] * gain
       }
-      const strike = this.engine.audio_meditation_strike_frame()
-      if (strike >= 0) {
+      if (onsetGain > 0) {
         this.post({
-          type: "meditation-strike",
-          time: currentTime + (offset + strike) / sampleRate,
-          strength: this.engine.audio_meditation_strike_strength(),
+          type: "visual-onset",
+          time: currentTime + (offset + onset) / sampleRate,
+          strength: this.engine.audio_visual_onset_strength() * onsetGain,
           theme: this.theme,
         })
       }
@@ -348,7 +350,7 @@ class SoundscapeProcessor extends AudioWorkletProcessor {
         this.post({ type: "countdown", seconds: this.timer.seconds, revision: this.revision })
       }
       for (let index = 0; index < this.peaks.length; index++) {
-        this.peaks[index] = Math.max(this.peaks[index], this.levels[index])
+        this.peaks[index] = Math.max(this.peaks[index], this.levels[index] * this.timer.level)
       }
     }
 

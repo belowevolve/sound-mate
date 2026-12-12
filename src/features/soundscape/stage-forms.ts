@@ -4,7 +4,9 @@ precision highp float;
 attribute vec2 grid;
 attribute vec3 seed;
 uniform vec2 size, cells;
-uniform float time, scale, center;
+uniform float time, scale;
+uniform vec4 pulses[2];
+#define center (size.y*0.5)
 uniform vec3 weights, pointer, signal[3];
 uniform vec4 drops[4];
 varying vec3 light;
@@ -16,17 +18,23 @@ struct Dot {
   float diameter;
 };
 
+// Attack and release are functions of time since the audible note. Successive
+// waves can overlap without resetting the previous wave mid-flight.
+float attack(vec2 note,float distance) {
+  float t=note.x-0.18*distance;
+  return note.y*smoothstep(0.,0.072,t)*exp(-max(0.,t-0.072)*5.8);
+}
+
 Dot focus(float unit) {
   // Three strands of gold silk, moving at independent speeds. The folds
   // open, braid together and unroll as their relative phase changes.
   float t=time;
   float strand=floor(grid.y*3.);
   float z=fract(grid.y*3.)*2.-1.;
-  // Loose motes trace longer paths above the woven surface.
-  float dust=pow(seed.x,6.);
-  float mote=smoothstep(0.7,1.,dust);
-  float floatPhase=t*(0.14+seed.y*0.19)+tau*seed.z;
-  float x=grid.x-0.5+0.21*mote*sin(floatPhase);
+  float x=grid.x-0.5;
+  float travel=abs(x)*1.6+0.07*strand;
+  float beat=attack(pulses[0].xy,travel)+attack(pulses[0].zw,travel)+attack(pulses[1].xy,travel);
+  float bass=signal[0].y;
   float path=x*clamp(size.x/unit,0.86,1.9);
   float phase=strand*2.0944;
   float turn=sin(t*0.127+phase);
@@ -36,12 +44,9 @@ Dot focus(float unit) {
   float arc=0.56*sin(bend+0.76*z+0.62*sweep)+0.46*sweep;
   arc+=0.34*sin(6.6*path-0.44*t+phase+z*0.94)+0.22*z*twist;
   float edge=pow(abs(z),4.);
-  float spread=(0.12+0.18*edge)*dust;
-  vec2 p=vec2((x+0.5)*size.x, center + unit*0.177*(arc+0.19*z));
-  p.x+=unit*0.021*sin(bend+z*1.6)*sin(tau*grid.x*0.5);
-  p+=unit*spread*vec2((seed.y-0.5)*0.18, (seed.z-0.5)*0.43);
-  p.y+=unit*0.072*mote*cos(floatPhase*1.6);
-  // A soft wake follows the pointer. Sound only modulates the light.
+  float sway=0.075*beat*sin(bend+z*2.1)+0.085*bass*twist+signal[0].z*0.051*sweep;
+  vec2 p=vec2(grid.x*size.x, center + size.y*0.305*(arc+0.19*z+sway));
+  p.x+=unit*0.025*sin(bend+z*1.6)*sin(tau*grid.x*0.5);
   float wake=pointer.z*exp(-sq((p.x-pointer.x)/(0.22*unit)));
   p.y+=wake*clamp(pointer.y-p.y,-unit*0.18,unit*0.18)*0.29;
   float pulse=0.5+0.5*cos(8.*path+phase-0.93*t+1.8*z);
@@ -49,10 +54,12 @@ Dot focus(float unit) {
   float thread=pow(0.5+0.5*cos(z*12.+bend-0.22*t),4.);
   float sheen=0.22+thread*0.44+gleam*0.34;
   vec3 color=mix(vec3(0.86,0.29,0.105),vec3(1.,0.87,0.60),sheen);
-  float gain=0.21+0.46*sheen+0.18*wake+0.12*signal[0].x+0.16*signal[0].y*gleam;
-  gain*=(1.-0.74*dust)*(0.94-0.55*edge)*(0.68+0.32*seed.y);
-  gain+=mote*(0.33+0.26*sin(floatPhase*2.7));
-  return Dot(p,color*gain,mote*1.05+1.14+0.64*seed.z+0.58*sheen+0.18*signal[0].z);
+  float gain=0.19+0.51*sheen+0.17*wake+0.30*beat+0.19*signal[0].x+0.22*bass*gleam;
+  // Alternate warp threads stay dim on dense displays. No loose point cloud.
+  float threadRow=mod(floor(grid.y*cells.y),3.);
+  gain*=(1.-smoothstep(0.65,1.,edge))*(0.72+0.28*seed.y);
+  if(threadRow==1.) gain=0.;
+  return Dot(p,color*gain,1.42+0.45*seed.z+0.61*sheen+0.28*beat);
 }
 
 Dot water(float unit) {
@@ -61,18 +68,19 @@ Dot water(float unit) {
   float stagger=mod(row,2.)-0.5;
   float z=(grid.y-stagger/cells.y-0.5)*1.6;
   float depth=1.0/(1.0-0.54*z);
-  float span=max(size.x*0.95,unit*1.14);
+  float span=max(size.x*0.96,unit*1.08);
+  float projection=size.y*0.72;
   vec2 plane=vec2((grid.x+0.5*stagger/cells.x-0.5)*span*1.6,z*unit);
   float r=length(plane)/unit;
   float rings=cos(r*64.0-time*1.85+0.8*sin(r*22.0-time*0.82));
   float crest=pow(0.5+0.5*rings,4.);
-  float glow=exp(-r*r*5.5);
-  float lift=rings*(0.006+0.002*signal[1].y)*glow;
+  float glow=exp(-r*r*3.1);
+  float lift=rings*(0.006+0.008*signal[1].y+0.004*signal[1].x)*glow;
   float hit=0.0;
   for(int i=0;i<4;i++){
     vec4 d=drops[i];
     if(d.w<=0.0 || d.z<0.0) continue;
-    float dz=(d.y-center)/(unit*0.37);
+    float dz=(d.y-center)/projection;
     float persp=max(0.2,1.0+dz*0.54);
     vec2 source=vec2(d.x-0.5*size.x,dz*unit)/persp;
     float range=length(plane-source)/unit;
@@ -82,10 +90,10 @@ Dot water(float unit) {
     lift+=wave*amplitude*0.013;
     hit+=abs(wave)*amplitude;
   }
-  vec2 p=vec2(0.5*size.x,center)+vec2(plane.x,0.37*plane.y-lift*unit)*depth;
+  vec2 p=vec2(0.5*size.x,center)+vec2(plane.x,z*projection-lift*unit)*depth;
   float diameter=1.02+grid.y+seed.z*0.64+hit*0.76+crest*0.38;
   vec3 color=mix(vec3(0.16,0.60,0.61),vec3(0.82,1.,0.92),min(1.0,crest*0.63+hit));
-  float alpha=(0.16+0.84*crest+max(signal[1].x,signal[1].z)*0.19)*glow+0.92*hit;
+  float alpha=(0.18+0.85*crest+max(signal[1].x,signal[1].z)*0.32+signal[1].y*0.15)*glow+0.92*hit;
   alpha+=pointer.z*0.16*exp(-sq(length(p-pointer.xy)/(unit*0.12)));
   return Dot(p,color*alpha,diameter);
 }
@@ -164,16 +172,19 @@ Dot nightSky() {
     vec2 q = cursor + rot(influence * 1.16) * distance;
     vec2 drift = vec2(clock * 0.29, -clock * 0.15);
     q += (vec2(cloud(q * 2.6 + drift), cloud(q.yx * 3.0 - drift + 4.0)) - 0.5) * 0.57;
-    vec2 screen = q / vec2(max(0.66, aspect * 0.74), 1.0);
+    float swell=signal[2].y;
+    vec2 screen = q / vec2(max(0.66, aspect * 0.74), 1.45+0.28*swell);
     vec2 night = rot(0.33) * (screen + vec2(0.04, 0.12));
     float cover = 0.75 * pool(night * vec2(0.59, 1.50), vec2(0.14, 0.0))
                 + 0.51 * pool(night * vec2(0.79, 1.38), vec2(-0.55, 0.33));
     cover *= 0.88 + 0.12 * sin(clock * 0.78 - q.x * 2.8 + q.y * 1.7);
     float texture = cloud(q * 3.6 + vec2(clock * 0.16, clock * 0.19));
     float veil = smoothstep(0.25, 0.75, texture) * cover;
-    float pulse = signal[2].x * 0.17 * pool(p, vec2(0.22, -0.02));
+    float piano=signal[2].x;
+    float note=pulses[1].w*smoothstep(0.,0.22,pulses[1].z)*exp(-pulses[1].z*0.92);
+    float pulse = (piano*0.27+note*0.32)*pool(p, vec2(0.12, -0.02));
     float density = veil * 1.28 + signal[2].z * veil * 0.18 + pulse + influence * 0.16;
-    vec3 pigment = mesh(q, clock, aspect) * (0.65 + veil * 0.92 + pulse);
+    vec3 pigment = mesh(q, clock, aspect) * (0.65 + veil * 0.92 + pulse+0.27*note+0.2*swell);
     float threshold=bayer4(cell)*0.69+seed.y*0.31;
     float brightness=smoothstep(threshold-0.04,threshold+0.19,density);
     brightness+=pow(seed.z,36.)*0.37*(0.7+0.3*sin(clock+tau*seed.x));
@@ -211,8 +222,7 @@ void main(){
     particle.position.x+=travel*unit*0.084*sin(grid.y*tau+grid.x*3.+time*0.3);
     particle.position.y+=travel*unit*0.049*cos(grid.x*tau+seed.z*1.8);
   }
-  float fade=1.-smoothstep(0.19,0.36,abs(particle.position.y-center)/size.y);
-  light=particle.radiance*fade;
+  light=particle.radiance;
   gl_Position=vec4((particle.position/size*2.-1.)*vec2(1.,-1.),0.,1.);
   gl_PointSize=clamp(particle.diameter*scale,1.,12.);
 }

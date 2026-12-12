@@ -1,3 +1,4 @@
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible"
 import { useId } from "react"
 import { ChevronDown } from "lucide-react"
 import { Button } from "@/shared/ui/button"
@@ -76,46 +77,48 @@ export function RecordingImport({
         {instructions[slot]} Files stay in this tab. The player uses the first {sampleLimits[slot]}{" "}
         s.
       </p>
-      <details data-studio="disclosure">
-        <summary>
+      <Collapsible data-studio="disclosure">
+        <CollapsibleTrigger>
           How to use a recording <ChevronDown aria-hidden="true" />
-        </summary>
-        <ol className="mt-2 list-decimal space-y-1 pl-4 text-muted-foreground">
-          <li>Import a file{example ? " or load the example below" : ""}.</li>
-          <li>Press the play icon next to its name in Sample mix to hear it by itself.</li>
-          <li>
-            Set its weight to control how often it plays, or choose Use only this file.
-            {["kick", "snare", "hats", "bass"].includes(slot) &&
-              " For drums or bass, try Flow or Groove in Lo-fi."}
-          </li>
-        </ol>
-        {example && exampleUrl && (
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              disabled={busy}
-              onClick={() =>
-                load(async () => {
-                  const response = await fetch(exampleUrl)
-                  if (!response.ok) throw new Error("Could not load the example recording.")
-                  return new File([await response.blob()], example.file, { type: "audio/wav" })
-                }, example.note)
-              }
-            >
-              {loaded ? "Replace with example" : "Load example"}
-            </Button>
-            <a
-              className="text-muted-foreground underline underline-offset-2"
-              href={exampleUrl}
-              download
-            >
-              Download {example.file}
-            </a>
-          </div>
-        )}
-      </details>
+        </CollapsibleTrigger>
+        <CollapsiblePanel>
+          <ol className="mt-2 list-decimal space-y-1 pl-4 text-muted-foreground">
+            <li>Import a file{example ? " or load the example below" : ""}.</li>
+            <li>Press the play icon next to its name in Sample mix to hear it by itself.</li>
+            <li>
+              Set its weight to control how often it plays, or choose Use only this file.
+              {["kick", "snare", "hats", "bass"].includes(slot) &&
+                " For drums or bass, try Flow or Groove in Lo-fi."}
+            </li>
+          </ol>
+          {example && exampleUrl && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                disabled={busy}
+                onClick={() =>
+                  load(async () => {
+                    const response = await fetch(exampleUrl)
+                    if (!response.ok) throw new Error("Could not load the example recording.")
+                    return new File([await response.blob()], example.file, { type: "audio/wav" })
+                  }, example.note)
+                }
+              >
+                {loaded ? "Replace with example" : "Load example"}
+              </Button>
+              <a
+                className="text-muted-foreground underline underline-offset-2"
+                href={exampleUrl}
+                download
+              >
+                Download {example.file}
+              </a>
+            </div>
+          )}
+        </CollapsiblePanel>
+      </Collapsible>
       {loaded && (
         <div className="flex flex-wrap gap-1">
           <Button size="xs" variant="outline" disabled={busy} onClick={toggleIsolated}>

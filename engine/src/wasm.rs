@@ -153,21 +153,21 @@ pub extern "C" fn audio_levels() -> *const f32 {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn audio_meditation_strike_frame() -> i32 {
+pub extern "C" fn audio_visual_onset_frame() -> i32 {
     STATE.with_borrow(|state| {
         state
             .as_ref()
-            .and_then(|state| state.engine.meditation_strike())
+            .and_then(|state| state.engine.visual_onset())
             .map_or(-1, |(frame, _)| frame as i32)
     })
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn audio_meditation_strike_strength() -> f32 {
+pub extern "C" fn audio_visual_onset_strength() -> f32 {
     STATE.with_borrow(|state| {
         state
             .as_ref()
-            .and_then(|state| state.engine.meditation_strike())
+            .and_then(|state| state.engine.visual_onset())
             .map_or(0.0, |(_, strength)| strength)
     })
 }

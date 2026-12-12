@@ -37,17 +37,20 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  flush = false,
   ...props
 }: Omit<React.ComponentProps<typeof DialogPrimitive.DialogContent>, "children"> & {
   children?: React.ReactNode
   showCloseButton?: boolean
+  flush?: boolean
 }) {
   return (
     <>
       <DialogOverlay />
       <DialogPrimitive.DialogContent
         className={cn(
-          "dialog-content grid w-full gap-4 bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 outline-none",
+          "dialog-content grid w-full bg-popover text-sm text-popover-foreground ring-1 ring-foreground/10 outline-none",
+          !flush && "gap-4 p-4",
           className,
         )}
         {...props}

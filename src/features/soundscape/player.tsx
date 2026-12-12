@@ -1,13 +1,6 @@
-import { useSheetDismiss } from "./use-sheet-dismiss"
+import { SoundPanel } from "./sound-panel"
 import "./studio.css"
-import { useEffect, useId, useRef, useState, type ReactNode } from "react"
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogTitle,
-  DialogTrigger,
-} from "@ui-sdk/react/dialog"
+import { useEffect, useId, useRef, useState } from "react"
 import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs"
 import {
   Activity,
@@ -24,7 +17,6 @@ import {
   Settings2,
   SlidersHorizontal,
   Waves,
-  X,
 } from "lucide-react"
 import { Button } from "@/shared/ui/button"
 import { Slider } from "@/shared/ui/slider"
@@ -200,7 +192,6 @@ export function SoundscapePlayer() {
   const trackTab = useRef<HTMLButtonElement>(null)
   const [mix, setMix] = useState(readMix)
   const [studioOpen, setStudioOpen] = useState(false)
-  const dismiss = useSheetDismiss(() => setStudioOpen(false))
   const [settings, setSettings] = useState(readSession)
   const [sources, setSources] = useState(readLibrary)
   const [active, setActive] = useState<SessionStart | null>(null)
@@ -474,384 +465,323 @@ export function SoundscapePlayer() {
 
   return (
     <main data-studio="player" data-scene={theme}>
-      <Dialog
-        presentation="auto"
-        closeOnOutsidePress
-        open={studioOpen}
-        onOpenChange={setStudioOpen}
-      >
-        <Soundstage
-          scene={theme}
-          pendingScene={pendingScene}
-          meditationVariant={settings.meditationVariant}
-          transport={transport}
-          hasSession={Boolean(active)}
-          audio={audio}
-          volume={mix.volume}
-          seconds={seconds}
-          setTimer={setTimer}
-          togglePlayback={togglePlayback}
-          regenerateVariation={shuffleSeed}
-          chooseScene={chooseTheme}
-          soundSettings={
-            <DialogTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  data-studio="studio-trigger"
-                  aria-label="Sound settings"
-                  title="Sound settings"
-                />
-              }
-            >
-              <SlidersHorizontal aria-hidden="true" />
-            </DialogTrigger>
-          }
-        />
-
-        {error && !studioOpen && (
-          <p role="alert" data-studio="stage-error">
-            <CircleAlert aria-hidden="true" />
-            {error}
-          </p>
-        )}
-
-        <DialogContent {...dismiss} data-studio="drawer" data-scene={theme} initialFocus="content">
-          <header data-studio="drawer-header">
-            <DialogTitle>Sound settings</DialogTitle>
-            <DialogClose
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  data-studio="drawer-close"
-                  aria-label="Close sound settings"
-                />
-              }
-            >
-              <X aria-hidden="true" />
-            </DialogClose>
-          </header>
-          {error && (
-            <p role="alert" data-studio="error">
-              <CircleAlert aria-hidden="true" />
-              {error}
-            </p>
-          )}
-
-          <Tabs
-            data-studio="inspector"
-            value={panel}
-            onValueChange={(next) => {
-              if (next) setPanel(next)
-            }}
+      <Soundstage
+        scene={theme}
+        pendingScene={pendingScene}
+        meditationVariant={settings.meditationVariant}
+        transport={transport}
+        hasSession={Boolean(active)}
+        audio={audio}
+        volume={mix.volume}
+        seconds={seconds}
+        setTimer={setTimer}
+        togglePlayback={togglePlayback}
+        regenerateVariation={shuffleSeed}
+        chooseScene={chooseTheme}
+        soundSettings={
+          <SoundPanel
+            title="Sound settings"
+            closeLabel="Close sound settings"
+            scene={theme}
+            open={studioOpen}
+            onOpenChange={setStudioOpen}
+            trigger={
+              <Button
+                variant="ghost"
+                size="icon"
+                data-studio="studio-trigger"
+                aria-label="Sound settings"
+                title="Sound settings"
+              >
+                <SlidersHorizontal aria-hidden="true" />
+              </Button>
+            }
           >
-            <SettingsPanels>
-              <TabsPanel value="mixer" data-studio="tab-panel">
-                <section data-studio="tracks" aria-label="Track mixer">
-                  <div data-studio="master">
-                    <MixControl control="volume" mix={mix} onChange={change} />
-                  </div>
-                  <div data-studio="track-table" key={theme}>
-                    <div data-studio="track-labels" data-mono="" aria-hidden="true">
-                      <span>Track</span>
-                      <span>Level</span>
-                      <span>Mix</span>
+            {error && (
+              <p role="alert" data-studio="error">
+                <CircleAlert aria-hidden="true" />
+                {error}
+              </p>
+            )}
+
+            <Tabs
+              data-studio="inspector"
+              value={panel}
+              onValueChange={(next) => {
+                if (next) setPanel(next)
+              }}
+            >
+              <div data-studio="settings-panels">
+                <TabsPanel value="mixer" data-studio="tab-panel">
+                  <section data-studio="tracks" aria-label="Track mixer">
+                    <div data-studio="master">
+                      <MixControl control="volume" mix={mix} onChange={change} />
                     </div>
-                    {visibleLayers.map((layer) => {
-                      const { label } = tracks[layer]
-                      const isMuted = muted.includes(layer)
-                      const Icon = trackIcons[layer]
-                      return (
-                        <div
-                          key={layer}
-                          data-studio="track"
-                          data-layer={layer}
-                          data-selected={selected === layer}
-                          data-silent={isMuted || (solo !== null && solo !== layer)}
-                        >
-                          <Button
-                            variant="ghost"
-                            data-studio="track-name"
-                            aria-pressed={selected === layer}
-                            onClick={() => {
-                              setSelected(layer)
-                              setPanel("track")
-                              requestAnimationFrame(() => trackTab.current?.focus())
-                            }}
+                    <div data-studio="track-table" key={theme}>
+                      <div data-studio="track-labels" data-mono="" aria-hidden="true">
+                        <span>Track</span>
+                        <span>Level</span>
+                        <span>Mix</span>
+                      </div>
+                      {visibleLayers.map((layer) => {
+                        const { label } = tracks[layer]
+                        const isMuted = muted.includes(layer)
+                        const Icon = trackIcons[layer]
+                        return (
+                          <div
+                            key={layer}
+                            data-studio="track"
+                            data-layer={layer}
+                            data-selected={selected === layer}
+                            data-silent={isMuted || (solo !== null && solo !== layer)}
                           >
-                            <Icon aria-hidden="true" />
-                            <span>{label}</span>
-                            <ChevronRight data-studio="track-arrow" aria-hidden="true" />
-                          </Button>
-                          <div data-studio="track-level">
-                            <Slider
-                              aria-label={`${label} level`}
-                              value={mix[layer]}
-                              onValueChange={(value) => {
-                                if (typeof value === "number") change(layer, value)
-                              }}
-                            />
-                            <output aria-hidden="true" data-studio="track-value" data-mono="">
-                              {mix[layer]}%
-                            </output>
-                            <meter
-                              data-slot="soundscape-meter"
-                              aria-label={`${label} signal`}
-                              min={-60}
-                              max={0}
-                              value={-60}
-                              ref={(element) => {
-                                if (element) meters.current[layer] = element
-                                else delete meters.current[layer]
-                              }}
-                            />
-                          </div>
-                          <div data-studio="track-switches">
                             <Button
-                              size="icon-xs"
                               variant="ghost"
-                              data-studio="mute"
-                              aria-label={`Mute ${label}`}
-                              aria-pressed={isMuted}
-                              title={`Mute ${label}`}
-                              onClick={() =>
-                                setMuted((active) =>
-                                  isMuted
-                                    ? active.filter((key) => key !== layer)
-                                    : [...active, layer],
-                                )
-                              }
+                              data-studio="track-name"
+                              aria-pressed={selected === layer}
+                              onClick={() => {
+                                setSelected(layer)
+                                setPanel("track")
+                                requestAnimationFrame(() => trackTab.current?.focus())
+                              }}
                             >
-                              M
+                              <Icon aria-hidden="true" />
+                              <span>{label}</span>
+                              <ChevronRight data-studio="track-arrow" aria-hidden="true" />
                             </Button>
-                            <Button
-                              size="icon-xs"
-                              variant="ghost"
-                              aria-label={`Solo ${label}`}
-                              aria-pressed={solo === layer}
-                              title={`Solo ${label}`}
-                              onClick={() => setSolo(solo === layer ? null : layer)}
-                            >
-                              S
-                            </Button>
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </section>
-              </TabsPanel>
-              <TabsPanel value="output" data-studio="tab-panel">
-                <section data-studio="live" aria-labelledby="live-heading">
-                  <div data-studio="panel-header">
-                    <div data-studio="panel-heading">
-                      <Activity aria-hidden="true" />
-                      <h2 id="live-heading">Playback</h2>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setMix(defaultMix)
-                        setMuted([])
-                        setSolo(null)
-                      }}
-                    >
-                      <RotateCcw aria-hidden="true" />
-                      Reset mix
-                    </Button>
-                  </div>
-                  <div data-studio="live-grid">
-                    <MixControl control="width" mix={mix} onChange={change} />
-                    {theme === 0 && (
-                      <>
-                        <div>
-                          <MixControl control="tempo" mix={mix} onChange={change} />
-                          <div data-studio="tempo-presets">
-                            {[64, 80, 96, 120].map((bpm) => (
+                            <div data-studio="track-level">
+                              <Slider
+                                aria-label={`${label} level`}
+                                value={mix[layer]}
+                                onValueChange={(value) => {
+                                  if (typeof value === "number") change(layer, value)
+                                }}
+                              />
+                              <output aria-hidden="true" data-studio="track-value" data-mono="">
+                                {mix[layer]}%
+                              </output>
+                              <meter
+                                data-slot="soundscape-meter"
+                                aria-label={`${label} signal`}
+                                min={-60}
+                                max={0}
+                                value={-60}
+                                ref={(element) => {
+                                  if (element) meters.current[layer] = element
+                                  else delete meters.current[layer]
+                                }}
+                              />
+                            </div>
+                            <div data-studio="track-switches">
                               <Button
-                                key={bpm}
-                                size="xs"
+                                size="icon-xs"
                                 variant="ghost"
-                                aria-label={`Set tempo to ${bpm} BPM`}
-                                aria-pressed={mix.tempo === bpm}
-                                onClick={() => change("tempo", bpm)}
+                                data-studio="mute"
+                                aria-label={`Mute ${label}`}
+                                aria-pressed={isMuted}
+                                title={`Mute ${label}`}
+                                onClick={() =>
+                                  setMuted((active) =>
+                                    isMuted
+                                      ? active.filter((key) => key !== layer)
+                                      : [...active, layer],
+                                  )
+                                }
                               >
-                                {bpm}
+                                M
                               </Button>
-                            ))}
+                              <Button
+                                size="icon-xs"
+                                variant="ghost"
+                                aria-label={`Solo ${label}`}
+                                aria-pressed={solo === layer}
+                                title={`Solo ${label}`}
+                                onClick={() => setSolo(solo === layer ? null : layer)}
+                              >
+                                S
+                              </Button>
+                            </div>
                           </div>
-                        </div>
-                        <MixControl control="movement" mix={mix} onChange={change} />
-                      </>
-                    )}
-                  </div>
-                </section>
-              </TabsPanel>
-              <TabsPanel value="session" data-studio="tab-panel">
-                <SessionControls
-                  settings={settings}
-                  update={updateSettings}
-                  active={active}
-                  section={section}
-                  busy={transport === "loading"}
-                  chooseMeditationVariant={(variant) => chooseTheme(1, variant)}
-                  mix={mix}
-                  changeMix={change}
-                  shuffleSeed={shuffleSeed}
-                />
-              </TabsPanel>
-              <TabsPanel value="track" data-studio="tab-panel">
-                <section
-                  data-studio="track-details"
-                  data-layer={selected}
-                  key={`${theme}-${selected}`}
-                  aria-label={`${track.label} settings`}
-                >
-                  <div data-studio="detail-heading">
-                    <span data-studio="detail-icon">
-                      <TrackIcon aria-hidden="true" />
-                    </span>
-                    <div>
-                      <h2>{track.label}</h2>
-                      <p>{track.source}</p>
+                        )
+                      })}
                     </div>
-                  </div>
-
-                  {track.controls.map((control) => (
-                    <MixControl key={control} control={control} mix={mix} onChange={change} />
-                  ))}
-
-                  {builtIn && (
-                    <div className="flex flex-wrap gap-3">
-                      {builtIn.names.map((name, take) => (
-                        <div
-                          key={name}
-                          className="flex items-center gap-1 text-xs text-muted-foreground"
-                        >
-                          <SamplePreviewButton
-                            name={name}
-                            selection={{ slot: builtIn.slot, source: 0, take }}
-                            preview={preview}
-                            togglePreview={(selection) => void togglePreview(selection)}
-                          />
-                          {name}
-                        </div>
-                      ))}
+                  </section>
+                </TabsPanel>
+                <TabsPanel value="output" data-studio="tab-panel">
+                  <section data-studio="live" aria-labelledby="live-heading">
+                    <div data-studio="panel-header">
+                      <div data-studio="panel-heading">
+                        <Activity aria-hidden="true" />
+                        <h2 id="live-heading">Playback</h2>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setMix(defaultMix)
+                          setMuted([])
+                          setSolo(null)
+                        }}
+                      >
+                        <RotateCcw aria-hidden="true" />
+                        Reset mix
+                      </Button>
                     </div>
-                  )}
-
-                  {slot && (
-                    <div data-studio="recordings">
-                      <SourceMix
-                        slot={slot}
-                        fileName={customSample?.name}
-                        weights={isolated ? importedOnly : weightsFor(sources, slot)}
-                        isolated={isolated}
-                        change={(weights) => changeWeights(slot, weights)}
-                        preview={preview}
-                        togglePreview={(selection) => void togglePreview(selection)}
-                      />
-                      <RecordingImport
-                        slot={slot}
-                        loaded={Boolean(customSample)}
-                        isolated={isolated}
-                        busy={importing}
-                        load={(file, note) => void importSample(slot, file, note)}
-                        toggleIsolated={() =>
-                          setIsolatedRecordings((current) =>
-                            current.includes(slot)
-                              ? current.filter((recording) => recording !== slot)
-                              : [...current, slot],
-                          )
-                        }
-                        remove={() => removeSample(slot)}
-                      />
-                      {isPitched(slot) && customSample && (
-                        <SettingSelect
-                          label="Source note"
-                          value={String(roots[slot])}
-                          options={slot === "bass" ? sourceNotes.slice(0, 49) : sourceNotes}
-                          description="Set the actual pitch of the file so the player can transpose it to the harmony."
-                          disabled={importing}
-                          onChange={(value) => {
-                            const root = Number(value)
-                            setRoots((previous) => ({ ...previous, [slot]: root }))
-                            audio.current?.setSampleRoot(slot, root)
-                          }}
-                        />
+                    <div data-studio="live-grid">
+                      <MixControl control="width" mix={mix} onChange={change} />
+                      {theme === 0 && (
+                        <>
+                          <div>
+                            <MixControl control="tempo" mix={mix} onChange={change} />
+                            <div data-studio="tempo-presets">
+                              {[64, 80, 96, 120].map((bpm) => (
+                                <Button
+                                  key={bpm}
+                                  size="xs"
+                                  variant="ghost"
+                                  aria-label={`Set tempo to ${bpm} BPM`}
+                                  aria-pressed={mix.tempo === bpm}
+                                  onClick={() => change("tempo", bpm)}
+                                >
+                                  {bpm}
+                                </Button>
+                              ))}
+                            </div>
+                          </div>
+                          <MixControl control="movement" mix={mix} onChange={change} />
+                        </>
                       )}
                     </div>
-                  )}
-                </section>
-              </TabsPanel>
-            </SettingsPanels>
-            <TabsList data-studio="inspector-tabs" aria-label="Studio settings">
-              <TabsTab value="mixer">
-                <SlidersHorizontal aria-hidden="true" />
-                Mixer
-              </TabsTab>
-              <TabsTab value="track" ref={trackTab}>
-                <AudioLines aria-hidden="true" />
-                Track
-              </TabsTab>
-              <TabsTab value="output">
-                <Activity aria-hidden="true" />
-                Output
-              </TabsTab>
-              <TabsTab value="session">
-                <Settings2 aria-hidden="true" />
-                Session
-              </TabsTab>
-              <TabsIndicator data-studio="tab-indicator" />
-            </TabsList>
-          </Tabs>
-        </DialogContent>
-      </Dialog>
+                  </section>
+                </TabsPanel>
+                <TabsPanel value="session" data-studio="tab-panel">
+                  <SessionControls
+                    settings={settings}
+                    update={updateSettings}
+                    active={active}
+                    section={section}
+                    busy={transport === "loading"}
+                    chooseMeditationVariant={(variant) => chooseTheme(1, variant)}
+                    mix={mix}
+                    changeMix={change}
+                    shuffleSeed={shuffleSeed}
+                  />
+                </TabsPanel>
+                <TabsPanel value="track" data-studio="tab-panel">
+                  <section
+                    data-studio="track-details"
+                    data-layer={selected}
+                    key={`${theme}-${selected}`}
+                    aria-label={`${track.label} settings`}
+                  >
+                    <div data-studio="detail-heading">
+                      <span data-studio="detail-icon">
+                        <TrackIcon aria-hidden="true" />
+                      </span>
+                      <div>
+                        <h2>{track.label}</h2>
+                        <p>{track.source}</p>
+                      </div>
+                    </div>
+
+                    {track.controls.map((control) => (
+                      <MixControl key={control} control={control} mix={mix} onChange={change} />
+                    ))}
+
+                    {builtIn && (
+                      <div className="flex flex-wrap gap-3">
+                        {builtIn.names.map((name, take) => (
+                          <div
+                            key={name}
+                            className="flex items-center gap-1 text-xs text-muted-foreground"
+                          >
+                            <SamplePreviewButton
+                              name={name}
+                              selection={{ slot: builtIn.slot, source: 0, take }}
+                              preview={preview}
+                              togglePreview={(selection) => void togglePreview(selection)}
+                            />
+                            {name}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {slot && (
+                      <div data-studio="recordings">
+                        <SourceMix
+                          slot={slot}
+                          fileName={customSample?.name}
+                          weights={isolated ? importedOnly : weightsFor(sources, slot)}
+                          isolated={isolated}
+                          change={(weights) => changeWeights(slot, weights)}
+                          preview={preview}
+                          togglePreview={(selection) => void togglePreview(selection)}
+                        />
+                        <RecordingImport
+                          slot={slot}
+                          loaded={Boolean(customSample)}
+                          isolated={isolated}
+                          busy={importing}
+                          load={(file, note) => void importSample(slot, file, note)}
+                          toggleIsolated={() =>
+                            setIsolatedRecordings((current) =>
+                              current.includes(slot)
+                                ? current.filter((recording) => recording !== slot)
+                                : [...current, slot],
+                            )
+                          }
+                          remove={() => removeSample(slot)}
+                        />
+                        {isPitched(slot) && customSample && (
+                          <SettingSelect
+                            label="Source note"
+                            value={String(roots[slot])}
+                            options={slot === "bass" ? sourceNotes.slice(0, 49) : sourceNotes}
+                            description="Set the actual pitch of the file so the player can transpose it to the harmony."
+                            disabled={importing}
+                            onChange={(value) => {
+                              const root = Number(value)
+                              setRoots((previous) => ({ ...previous, [slot]: root }))
+                              audio.current?.setSampleRoot(slot, root)
+                            }}
+                          />
+                        )}
+                      </div>
+                    )}
+                  </section>
+                </TabsPanel>
+              </div>
+              <TabsList data-studio="inspector-tabs" aria-label="Studio settings">
+                <TabsTab value="mixer">
+                  <SlidersHorizontal aria-hidden="true" />
+                  Mixer
+                </TabsTab>
+                <TabsTab value="track" ref={trackTab}>
+                  <AudioLines aria-hidden="true" />
+                  Track
+                </TabsTab>
+                <TabsTab value="output">
+                  <Activity aria-hidden="true" />
+                  Output
+                </TabsTab>
+                <TabsTab value="session">
+                  <Settings2 aria-hidden="true" />
+                  Session
+                </TabsTab>
+                <TabsIndicator data-studio="tab-indicator" />
+              </TabsList>
+            </Tabs>
+          </SoundPanel>
+        }
+      />
+      {error && !studioOpen && (
+        <p role="alert" data-studio="stage-error">
+          <CircleAlert aria-hidden="true" />
+          {error}
+        </p>
+      )}
     </main>
-  )
-}
-
-function SettingsPanels({ children }: { children: ReactNode }) {
-  const viewport = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const area = viewport.current
-    if (!area) return
-    let content: HTMLElement | null = null
-    const resize = new ResizeObserver(measure)
-
-    function measure() {
-      if (content) area?.style.setProperty("--panel-height", `${content.offsetHeight}px`)
-    }
-
-    function observePanel() {
-      const next = area?.querySelector<HTMLElement>(
-        '[data-studio="tab-panel"][data-selected] > section',
-      )
-      if (next === content) return
-      resize.disconnect()
-      content = next ?? null
-      if (!content) return
-      resize.observe(content)
-      measure()
-    }
-
-    const changes = new MutationObserver(observePanel)
-    changes.observe(area, { childList: true, subtree: true, attributeFilter: ["data-selected"] })
-    observePanel()
-    return () => {
-      changes.disconnect()
-      resize.disconnect()
-    }
-  }, [])
-
-  return (
-    <div ref={viewport} data-studio="settings-panels">
-      {children}
-    </div>
   )
 }
 

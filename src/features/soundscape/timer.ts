@@ -11,6 +11,10 @@ export class SessionTimer {
     this.recovery = 1 / (0.65 * rate)
   }
 
+  get level() {
+    return this.ended ? 0 : this.gain
+  }
+
   get seconds() {
     return Math.ceil(this.remaining / this.rate)
   }

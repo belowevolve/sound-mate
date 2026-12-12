@@ -1,5 +1,7 @@
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible"
 import { ChevronDown, Shuffle } from "lucide-react"
 import { Button } from "@/shared/ui/button"
+import { Checkbox } from "@/shared/ui/checkbox"
 import { Input } from "@/shared/ui/input"
 import { handpanHarmonies, type Control, type Mix } from "./mix"
 import {
@@ -123,132 +125,138 @@ export function SessionControls({
           />
         </>
       )}
-      <details data-studio="disclosure">
-        <summary>
+      <Collapsible data-studio="disclosure">
+        <CollapsibleTrigger>
           Advanced settings <ChevronDown aria-hidden="true" />
-        </summary>
-        <div className="mt-3 grid gap-3">
-          {settings.theme === 0 && (
-            <>
-              <SettingSelect
-                label="Passage color"
-                description="Shapes the opening. During playback, a change eases into the current passage on the next bar."
-                value={settings.opening}
-                options={[
-                  { value: "auto", label: "Choose for me" },
-                  ...labeledOptions(openingOptions),
-                ]}
-                onChange={(value) =>
-                  update({ ...settings, opening: value as SessionPreferences["opening"] })
-                }
-              />
-              <SettingSelect
-                label="Development"
-                description="Makes calmer or more energetic parts more likely as the session unfolds."
-                value={String(settings.direction)}
-                options={labeledOptions(directionOptions)}
-                onChange={(value) => update({ ...settings, direction: Number(value) })}
-              />
-              <div className="grid grid-cols-2 gap-3">
+        </CollapsibleTrigger>
+        <CollapsiblePanel>
+          <div className="mt-3 grid gap-3">
+            {settings.theme === 0 && (
+              <>
                 <SettingSelect
-                  label="Fade on each side"
-                  description="At 2 bars the change spans 4 bars, with the part boundary in the middle."
-                  value={String(settings.transitionBars)}
-                  options={barOptions.slice(1)}
-                  onChange={(value) => update({ ...settings, transitionBars: Number(value) })}
-                />
-                <SettingSelect
-                  label="Extra bars per part"
-                  description="Gives every part more time before the next change."
-                  value={String(settings.extraBars)}
-                  options={barOptions}
-                  onChange={(value) => update({ ...settings, extraBars: Number(value) })}
-                />
-              </div>
-              <SettingSelect
-                label="Next passage"
-                description="Steers the next transition. Drift recedes, Lift keeps the pulse, and Settle holds the middle."
-                value={String(settings.firstBranch)}
-                options={[
-                  { value: "0", label: "Follow development" },
-                  { value: "2", label: "Drift" },
-                  { value: "3", label: "Lift" },
-                  { value: "4", label: "Settle" },
-                ]}
-                onChange={(value) => update({ ...settings, firstBranch: Number(value) })}
-              />
-              <label className="flex items-start gap-2 text-xs">
-                <input
-                  type="checkbox"
-                  className="accent-primary"
-                  checked={settings.avoidRepeats}
-                  onChange={(event) =>
-                    update({ ...settings, avoidRepeats: event.currentTarget.checked })
+                  label="Passage color"
+                  description="Shapes the opening. During playback, a change eases into the current passage on the next bar."
+                  value={settings.opening}
+                  options={[
+                    { value: "auto", label: "Choose for me" },
+                    ...labeledOptions(openingOptions),
+                  ]}
+                  onChange={(value) =>
+                    update({ ...settings, opening: value as SessionPreferences["opening"] })
                   }
                 />
-                <span>
-                  Avoid recently played parts
-                  <span className="block text-muted-foreground">
-                    Prefers parts outside the last two when the arrangement has a choice.
+                <SettingSelect
+                  label="Development"
+                  description="Makes calmer or more energetic parts more likely as the session unfolds."
+                  value={String(settings.direction)}
+                  options={labeledOptions(directionOptions)}
+                  onChange={(value) => update({ ...settings, direction: Number(value) })}
+                />
+                <div className="grid grid-cols-2 gap-3">
+                  <SettingSelect
+                    label="Fade on each side"
+                    description="At 2 bars the change spans 4 bars, with the part boundary in the middle."
+                    value={String(settings.transitionBars)}
+                    options={barOptions.slice(1)}
+                    onChange={(value) => update({ ...settings, transitionBars: Number(value) })}
+                  />
+                  <SettingSelect
+                    label="Extra bars per part"
+                    description="Gives every part more time before the next change."
+                    value={String(settings.extraBars)}
+                    options={barOptions}
+                    onChange={(value) => update({ ...settings, extraBars: Number(value) })}
+                  />
+                </div>
+                <SettingSelect
+                  label="Next passage"
+                  description="Steers the next transition. Drift recedes, Lift keeps the pulse, and Settle holds the middle."
+                  value={String(settings.firstBranch)}
+                  options={[
+                    { value: "0", label: "Follow development" },
+                    { value: "2", label: "Drift" },
+                    { value: "3", label: "Lift" },
+                    { value: "4", label: "Settle" },
+                  ]}
+                  onChange={(value) => update({ ...settings, firstBranch: Number(value) })}
+                />
+                <label className="flex items-start gap-2 text-xs">
+                  <Checkbox
+                    checked={settings.avoidRepeats}
+                    onCheckedChange={(checked) =>
+                      update({ ...settings, avoidRepeats: checked === true })
+                    }
+                  />
+                  <span>
+                    Avoid recently played parts
+                    <span className="block text-muted-foreground">
+                      Prefers parts outside the last two when the arrangement has a choice.
+                    </span>
                   </span>
-                </span>
+                </label>
+                <SettingSelect
+                  label="Piano phrasing"
+                  value={settings.varyPiano ? "vary" : "first"}
+                  options={[
+                    { value: "vary", label: "Vary the timing and notes" },
+                    { value: "first", label: "Use the same shape" },
+                  ]}
+                  description="Changes the shape of the motif. Gaps between appearances still vary."
+                  onChange={(value) => update({ ...settings, varyPiano: value === "vary" })}
+                />
+              </>
+            )}
+            <SettingSelect
+              label="Seed"
+              description="A seed guides future musical choices. Editing it leaves the current audio playing."
+              value={settings.seedMode}
+              options={[
+                { value: "new", label: "Random on first play" },
+                { value: "fixed", label: "Use a fixed seed" },
+              ]}
+              onChange={(value) =>
+                update(
+                  value === "fixed"
+                    ? {
+                        ...settings,
+                        seedMode: "fixed",
+                        seed: String(active?.seed ?? settings.seed),
+                      }
+                    : { ...settings, seedMode: "new" },
+                )
+              }
+            />
+            {settings.seedMode === "fixed" && (
+              <label className="grid gap-1 text-xs">
+                Seed number
+                <Input
+                  type="number"
+                  min={1}
+                  max={maxSeed}
+                  step={1}
+                  value={settings.seed}
+                  aria-invalid={!valid}
+                  onChange={(event) => update({ ...settings, seed: event.currentTarget.value })}
+                />
+                {!valid && (
+                  <span className="text-destructive">
+                    Enter a whole number from 1 to {maxSeed}.
+                  </span>
+                )}
               </label>
-              <SettingSelect
-                label="Piano phrasing"
-                value={settings.varyPiano ? "vary" : "first"}
-                options={[
-                  { value: "vary", label: "Vary the timing and notes" },
-                  { value: "first", label: "Use the same shape" },
-                ]}
-                description="Changes the shape of the motif. Gaps between appearances still vary."
-                onChange={(value) => update({ ...settings, varyPiano: value === "vary" })}
-              />
-            </>
-          )}
-          <SettingSelect
-            label="Seed"
-            description="A seed guides future musical choices. Editing it leaves the current audio playing."
-            value={settings.seedMode}
-            options={[
-              { value: "new", label: "Random on first play" },
-              { value: "fixed", label: "Use a fixed seed" },
-            ]}
-            onChange={(value) =>
-              update(
-                value === "fixed"
-                  ? { ...settings, seedMode: "fixed", seed: String(active?.seed ?? settings.seed) }
-                  : { ...settings, seedMode: "new" },
-              )
-            }
-          />
-          {settings.seedMode === "fixed" && (
-            <label className="grid gap-1 text-xs">
-              Seed number
-              <Input
-                type="number"
-                min={1}
-                max={maxSeed}
-                step={1}
-                value={settings.seed}
-                aria-invalid={!valid}
-                onChange={(event) => update({ ...settings, seed: event.currentTarget.value })}
-              />
-              {!valid && (
-                <span className="text-destructive">Enter a whole number from 1 to {maxSeed}.</span>
-              )}
-            </label>
-          )}
-          {active && (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="text-muted-foreground">Active seed {active.seed}</span>
-              <Button size="xs" variant="ghost" onClick={shuffleSeed}>
-                <Shuffle aria-hidden="true" />
-                Shuffle seed
-              </Button>
-            </div>
-          )}
-        </div>
-      </details>
+            )}
+            {active && (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-muted-foreground">Active seed {active.seed}</span>
+                <Button size="xs" variant="ghost" onClick={shuffleSeed}>
+                  <Shuffle aria-hidden="true" />
+                  Shuffle seed
+                </Button>
+              </div>
+            )}
+          </div>
+        </CollapsiblePanel>
+      </Collapsible>
     </section>
   )
 }

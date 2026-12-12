@@ -1,71 +1,77 @@
-import { useSheetDismiss } from "./use-sheet-dismiss"
+import { SoundPanel } from "./sound-panel"
+import { Button } from "@/shared/ui/button"
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+  SegmentedControlIndicator,
+} from "@ui-sdk/react/segmented-control"
 import { useEffect, useEffectEvent, useState, type ReactNode, type RefObject } from "react"
-import {
-  ChevronLeft,
-  ChevronRight,
-  Clock3,
-  LoaderCircle,
-  Maximize,
-  Minimize,
-  Pause,
-  Play,
-  Shuffle,
-  X,
-} from "lucide-react"
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogTitle,
-  DialogTrigger,
-} from "@ui-sdk/react/dialog"
+import { Clock3, LoaderCircle, Maximize, Minimize, Pause, Play, Shuffle } from "lucide-react"
 import { StageArt } from "./stage-art"
 import type { SoundscapeAudio } from "./audio"
-import { sceneFor, type MeditationVariant, type ThemeId, type SceneId } from "./session"
+import {
+  sceneFor,
+  themeOptions,
+  type MeditationVariant,
+  type ThemeId,
+  type SceneId,
+} from "./session"
 
 export type Transport = "ready" | "loading" | "playing"
 
-const modes = ["Focus", "Meditation", "Sleep"] as const
-const scenes = [
-  { id: 0, theme: 0, variant: null, art: "golden", title: "Golden Hour" },
-  { id: 1, theme: 1, variant: "bowls", art: "tide", title: "Singing Bowls" },
-  { id: 3, theme: 1, variant: "forest", art: "rain", title: "Quiet Forest" },
-  { id: 4, theme: 1, variant: "handpan", art: "dune", title: "Handpan" },
-  { id: 2, theme: 2, variant: null, art: "night", title: "Nightfall" },
-] as const
+const recordings = {
+  0: { theme: 0, art: "golden", title: "Golden Hour" },
+  1: { theme: 1, art: "tide", title: "Singing Bowls" },
+  2: { theme: 2, art: "night", title: "Nightfall" },
+  3: { theme: 1, art: "rain", title: "Quiet Forest" },
+  4: { theme: 1, art: "dune", title: "Handpan" },
+} as const
 
 function Timer({ seconds, setTimer }: { seconds: number; setTimer: (seconds: number) => void }) {
   const [open, setOpen] = useState(false)
-  const dismiss = useSheetDismiss(() => setOpen(false))
+  const [canCancel, setCanCancel] = useState(false)
   const time = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0")
   function choose(minutes: number) {
     setTimer(minutes * 60)
     setOpen(false)
   }
   return (
-    <Dialog presentation="auto" open={open} onOpenChange={setOpen} closeOnOutsidePress>
-      <DialogTrigger data-stage="timer" aria-label="Session timer" title="Session timer">
-        <Clock3 aria-hidden="true" />
-        {seconds > 0 && <span>{time}</span>}
-      </DialogTrigger>
-      <DialogContent {...dismiss} data-studio="drawer" data-stage="times" initialFocus="content">
-        <header data-studio="drawer-header">
-          <DialogTitle>Session timer</DialogTitle>
-          <DialogClose aria-label="Close timer">
-            <X aria-hidden="true" />
-          </DialogClose>
-        </header>
-        <p>Audio fades out over the last 20 seconds.</p>
-        <div>
-          {[15, 25, 30, 45, 60, 90].map((minutes) => (
-            <button key={minutes} onClick={() => choose(minutes)}>
-              {minutes} min
-            </button>
-          ))}
-        </div>
-        {seconds > 0 && <button onClick={() => choose(0)}>Cancel timer</button>}
-      </DialogContent>
-    </Dialog>
+    <SoundPanel
+      title="Session timer"
+      closeLabel="Close timer"
+      open={open}
+      onOpenChange={(next) => {
+        // Keep the panel height unchanged throughout its closing animation.
+        if (next) setCanCancel(seconds > 0)
+        setOpen(next)
+      }}
+      trigger={
+        <Button
+          size="icon"
+          variant="ghost"
+          data-stage="timer"
+          aria-label="Session timer"
+          title="Session timer"
+        >
+          <Clock3 aria-hidden="true" />
+          {seconds > 0 && <span>{time}</span>}
+        </Button>
+      }
+    >
+      <p>Audio fades out over the last 20 seconds.</p>
+      <div>
+        {[15, 25, 30, 45, 60, 90].map((minutes) => (
+          <Button variant="secondary" key={minutes} onClick={() => choose(minutes)}>
+            {minutes} min
+          </Button>
+        ))}
+      </div>
+      {canCancel && (
+        <Button variant="ghost" onClick={() => choose(0)}>
+          Cancel timer
+        </Button>
+      )}
+    </SoundPanel>
   )
 }
 
@@ -96,13 +102,12 @@ export function Soundstage({
   soundSettings: ReactNode
   togglePlayback: () => void
   regenerateVariation: () => void
-  chooseScene: (scene: ThemeId, variant?: MeditationVariant) => void
+  chooseScene: (scene: ThemeId) => void
 }) {
   const [immersive, setImmersive] = useState(false)
   const [variation, setVariation] = useState(false)
   const selected = pendingScene ?? sceneFor(scene, meditationVariant)
-  const index = scenes.findIndex((item) => item.id === selected)
-  const current = scenes[index]
+  const current = recordings[selected]
   const playing = transport === "playing"
   const loading = transport === "loading"
   const title = playing ? "Pause" : loading ? "Cancel loading" : hasSession ? "Resume" : "Play"
@@ -162,10 +167,6 @@ export function Soundstage({
     }
   }, [hasSession, playing, loading])
 
-  function select(i: number) {
-    const target = scenes[(i + scenes.length) % scenes.length]
-    chooseScene(target.theme, target.variant ?? undefined)
-  }
   return (
     <section
       data-studio="stage"
@@ -173,41 +174,43 @@ export function Soundstage({
       data-scene={current.theme}
       aria-label="After Hours"
     >
-      <StageArt immersive={immersive} scene={current.theme} audio={audio} volume={volume} />
+      <StageArt scene={current.theme} audio={audio} volume={volume} />
       <header data-stage="header">
         <Timer seconds={seconds} setTimer={setTimer} />
-        <nav aria-label="Listening mode">
-          {modes.map((label, id) => (
-            <button
-              key={label}
-              aria-pressed={current.theme === id}
-              onClick={() => chooseScene(id as ThemeId)}
-            >
+        <SegmentedControl
+          data-stage="modes"
+          aria-label="Listening mode"
+          value={String(current.theme)}
+          onValueChange={(next) => {
+            if (next !== null) chooseScene(Number(next) as ThemeId)
+          }}
+        >
+          <SegmentedControlIndicator />
+          {themeOptions.map(({ label }, id) => (
+            <SegmentedControlItem value={String(id)} key={label}>
               {label}
-            </button>
+            </SegmentedControlItem>
           ))}
-        </nav>
-        <button
+        </SegmentedControl>
+        <Button
+          variant="ghost"
+          size="icon"
           data-stage="view"
           aria-label={viewLabel}
           title={viewLabel}
           onClick={() => setImmersive(!immersive)}
         >
           <ViewIcon aria-hidden="true" />
-        </button>
+        </Button>
       </header>
       <div data-stage="deck">
         <div data-stage="caption" aria-live="polite">
-          <button aria-label="Previous soundscape" onClick={() => select(index - 1)}>
-            <ChevronLeft aria-hidden="true" />
-          </button>
           <h1>{current.title}</h1>
-          <button aria-label="Next soundscape" onClick={() => select(index + 1)}>
-            <ChevronRight aria-hidden="true" />
-          </button>
         </div>
         <div data-stage="controls">
-          <button
+          <Button
+            variant="ghost"
+            size="icon"
             aria-label="New variation"
             title="New variation"
             disabled={loading}
@@ -217,8 +220,10 @@ export function Soundstage({
             }}
           >
             <Shuffle aria-hidden="true" />
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
             data-studio="play"
             data-transport={transport}
             onClick={togglePlayback}
@@ -226,7 +231,7 @@ export function Soundstage({
             title={title}
           >
             <Icon aria-hidden="true" />
-          </button>
+          </Button>
           {soundSettings}
         </div>
         <div data-stage="status" role="status">
