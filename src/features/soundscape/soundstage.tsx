@@ -173,12 +173,9 @@ export function Soundstage({
       data-scene={current.theme}
       aria-label="After Hours"
     >
-      <StageArt scene={current.theme} audio={audio} volume={volume} />
+      <StageArt immersive={immersive} scene={current.theme} audio={audio} volume={volume} />
       <header data-stage="header">
-        <div data-stage="brand">
-          <img src="/favicon.svg" alt="" />
-          After Hours
-        </div>
+        <Timer seconds={seconds} setTimer={setTimer} />
         <nav aria-label="Listening mode">
           {modes.map((label, id) => (
             <button
@@ -190,17 +187,14 @@ export function Soundstage({
             </button>
           ))}
         </nav>
-        <div data-stage="tools">
-          <Timer seconds={seconds} setTimer={setTimer} />
-          <button
-            data-stage="view"
-            aria-label={viewLabel}
-            title={viewLabel}
-            onClick={() => setImmersive(!immersive)}
-          >
-            <ViewIcon aria-hidden="true" />
-          </button>
-        </div>
+        <button
+          data-stage="view"
+          aria-label={viewLabel}
+          title={viewLabel}
+          onClick={() => setImmersive(!immersive)}
+        >
+          <ViewIcon aria-hidden="true" />
+        </button>
       </header>
       <div data-stage="deck">
         <div data-stage="caption" aria-live="polite">

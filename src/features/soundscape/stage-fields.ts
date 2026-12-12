@@ -37,10 +37,9 @@ export function createFields(canvas: HTMLCanvasElement) {
   }
   gl.useProgram(program)
   const uniform = (name: string) => gl.getUniformLocation(program, name)
-  const mode = uniform("mode"),
-    opacity = uniform("opacity"),
+  const weights = uniform("weights"),
     time = uniform("time"),
-    signal = uniform("signal"),
+    signal = uniform("signal[0]"),
     pointer = uniform("pointer"),
     drops = uniform("drops[0]"),
     center = uniform("center")
@@ -66,14 +65,16 @@ export function createFields(canvas: HTMLCanvasElement) {
       gl.viewport(0, 0, canvas.width, canvas.height)
       gl.uniform2f(uniform("size"), width, height)
       gl.uniform1f(uniform("scale"), ratio)
-      const cols = Math.max(164, Math.min(530, Math.ceil(width / 3.3)))
-      const rows = Math.max(96, Math.min(140, Math.ceil(Math.min(height, width * 1.35) / 6.7)))
-      points = cols * rows
-      gl.uniform1f(uniform("density"), Math.max(1, width / (cols * 3.3)))
+      const cols = Math.max(112, Math.min(480, Math.ceil(width / 4)))
+      const rows = Math.max(96, Math.min(234, 2 * Math.ceil(height / 8)))
+      const cells = cols * rows
+      // Add 96 spare points per drop so a splash never borrows moving particles.
+      points = cells + 4 * 96
+      gl.uniform2f(uniform("cells"), cols, rows)
       const data = new Float32Array(points * 5)
       let random = 1337
       for (let i = 0; i < points; i++) {
-        data[i * 5] = ((i % cols) + 0.5) / cols
+        data[i * 5] = i < cells ? ((i % cols) + 0.5) / cols : 1 + Math.floor((i - cells) / 96)
         data[i * 5 + 1] = (Math.floor(i / cols) + 0.5) / rows
         for (let j = 2; j < 5; j++) {
           random = (Math.imul(random, 1664525) + 1013904223) >>> 0
@@ -89,12 +90,8 @@ export function createFields(canvas: HTMLCanvasElement) {
       gl.uniform3fv(signal, frame.signal)
       gl.uniform3fv(pointer, frame.pointer)
       gl.uniform4fv(drops, frame.drops)
-      for (let i = 0; i < 3; i++) {
-        if (frame.mix[i] < 0.001) continue
-        gl.uniform1i(mode, i)
-        gl.uniform1f(opacity, frame.mix[i])
-        gl.drawArrays(gl.POINTS, 0, points)
-      }
+      gl.uniform3fv(weights, frame.mix)
+      gl.drawArrays(gl.POINTS, 0, points)
     },
     dispose() {
       gl.deleteProgram(program)

@@ -64,14 +64,14 @@
 
 [data-studio="drawer"] {
   position: fixed;
-  inset: 0 clamp(1rem, 5vw, 8rem) 0 auto;
+  inset: 0;
   display: flex;
   width: var(--drawer-width);
   height: fit-content;
   max-height: calc(100dvh - 2rem);
   flex-direction: column;
   gap: 0;
-  margin: auto 0;
+  margin: auto;
   overflow: hidden;
   border: 1px solid var(--studio-line);
   border-radius: 1.34rem;
@@ -145,6 +145,15 @@
   block-size: var(--panel-height, auto);
   min-height: 0;
   overflow: hidden;
+}
+
+/* Keep navigation anchored as tabs change. Focus has seven mixer tracks. */
+[data-presentation="dialog"] [data-studio="settings-panels"] {
+  block-size: 20rem;
+}
+
+[data-presentation="dialog"][data-scene="0"] [data-studio="settings-panels"] {
+  block-size: 28rem;
 }
 
 [data-studio="tab-panel"] {
@@ -708,7 +717,7 @@
 @keyframes studio-drawer-in {
   from {
     opacity: 0;
-    transform: translateX(10px);
+    transform: translateY(6px);
   }
 }
 
@@ -737,8 +746,6 @@
     --drawer-width: min(27rem, calc(100vw - 1.4rem));
   }
   [data-studio="drawer"] {
-    inset: auto 0 max(0.7rem, env(safe-area-inset-bottom)) 0;
-    margin-inline: auto;
     border-radius: 1.13rem;
   }
 

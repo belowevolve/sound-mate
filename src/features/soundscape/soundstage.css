@@ -30,23 +30,12 @@
   align-items: center;
   padding: max(1.5rem, 4svh, env(safe-area-inset-top)) var(--gutter) 0;
 }
-[data-stage="brand"],
 [data-stage="header"] nav,
-[data-stage="tools"],
 [data-stage="caption"],
 [data-stage="controls"] {
   display: flex;
   align-items: center;
   justify-content: center;
-}
-[data-stage="brand"] {
-  justify-self: start;
-  font: 400 1.88rem/1 var(--studio-title-font);
-  letter-spacing: -0.02em;
-  gap: 0.65rem;
-}
-[data-stage="brand"] img {
-  width: 2rem;
 }
 [data-studio="stage"] button {
   position: relative;
@@ -102,18 +91,18 @@
 [data-stage="header"] nav button[aria-pressed="true"]::after {
   opacity: 1;
 }
-[data-stage="tools"] {
+[data-stage="view"] {
   justify-self: end;
-  gap: 0.45rem;
 }
-[data-stage="tools"] [data-stage="timer"] {
+[data-stage="header"] [data-stage="timer"] {
+  justify-self: start;
   gap: 0.55rem;
   font-size: 0.82rem;
   font-variant-numeric: tabular-nums;
   border-radius: 1.5rem;
   padding-inline: 0.6rem;
 }
-[data-stage="tools"] [data-stage="timer"]:has(span) {
+[data-stage="header"] [data-stage="timer"]:has(span) {
   color: var(--scene-light);
 }
 [data-stage="deck"] {
@@ -166,14 +155,13 @@
   color: var(--studio-muted);
 }
 [data-stage="deck"],
-[data-stage="brand"],
 [data-stage="header"] nav,
 [data-stage="timer"] {
   transition:
     opacity 0.32s,
     visibility 0.32s;
 }
-[data-immersive="true"] :is([data-stage="deck"], [data-stage="brand"], nav, [data-stage="timer"]) {
+[data-immersive="true"] :is([data-stage="deck"], nav, [data-stage="timer"]) {
   opacity: 0;
   visibility: hidden;
 }
@@ -181,7 +169,6 @@
   opacity: 0.55;
 }
 [data-stage="times"][data-presentation="dialog"] {
-  inset: calc(5svh + 3.5rem) 4vw auto auto;
   width: 19rem;
 }
 [data-stage="times"] button {
@@ -229,27 +216,19 @@
 }
 @media (max-width: 46rem) {
   [data-stage="header"] {
-    grid-template-columns: 1fr auto;
-    row-gap: clamp(0.4rem, 2.2svh, 1.4rem);
-    padding-top: max(1rem, env(safe-area-inset-top));
-  }
-  [data-stage="brand"] {
-    font-size: 1.55rem;
-    gap: 0.4rem;
-  }
-  [data-stage="brand"] img {
-    width: 1.75rem;
-  }
-  [data-stage="tools"] {
-    gap: 0;
+    padding: max(1rem, env(safe-area-inset-top)) clamp(0.25rem, 3vw, 1rem) 0;
   }
   [data-stage="header"] nav {
-    grid-row: 2;
-    grid-column: 1/-1;
-    gap: clamp(1rem, 5vw, 2rem);
+    gap: clamp(0rem, 5vw - 1rem, 1.2rem);
   }
   [data-stage="header"] nav button {
-    font-size: 0.82rem;
+    font-size: clamp(0.74rem, 3.3vw, 0.84rem);
+    padding-inline: clamp(0.25rem, 1.65vw, 0.45rem);
+  }
+  [data-stage="timer"] span {
+    position: absolute;
+    top: 95%;
+    font-size: 0.66rem;
   }
   [data-stage="caption"] {
     gap: 2vw;
@@ -259,8 +238,6 @@
     min-width: 4.2em;
   }
   [data-stage="times"][data-presentation="dialog"] {
-    inset: auto 0 1rem;
-    margin-inline: auto;
     max-width: 92vw;
   }
 }
@@ -269,15 +246,10 @@
     min-height: 20rem;
   }
   [data-stage="header"] {
-    display: flex;
-    justify-content: space-between;
     padding-top: 0.45rem;
   }
   [data-stage="header"] nav {
     gap: 0.3rem;
-  }
-  [data-stage="brand"] {
-    font-size: 0;
   }
   [data-stage="deck"] {
     display: flex;
