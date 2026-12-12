@@ -1,8 +1,7 @@
 import { SoundPanel } from "./sound-panel"
 import { Button } from "@/shared/ui/button"
-import { Carousel, CarouselContent, CarouselItem, CarouselViewport } from "@ui-sdk/react/carousel"
+import { Radio, RadioGroup } from "@ui-sdk/react/radio"
 import { useEffect, useEffectEvent, useState, type ReactNode, type RefObject } from "react"
-import { flushSync } from "react-dom"
 import { Clock3, LoaderCircle, Maximize, Minimize, Pause, Play, Shuffle } from "lucide-react"
 import { StageArt } from "./stage-art"
 import type { SoundscapeAudio } from "./audio"
@@ -16,8 +15,22 @@ import {
 
 export type Transport = "ready" | "loading" | "playing"
 
-// The SDK recenters only at rest. Leave room for a second swipe during momentum.
-const modeSlides = [...themeOptions, ...themeOptions]
+const modeIcons = [
+  <g key="focus">
+    <circle cx="16" cy="16" r="12" pathLength="20" />
+    <circle cx="16" cy="16" r="7" pathLength="12" />
+    <circle cx="16" cy="16" r="2.4" fill="currentColor" stroke="none" />
+  </g>,
+  <g key="meditation">
+    <path d="M16 26Q5 16 16 4Q27 16 16 26Z" pathLength="14" />
+    <path d="M16 26Q3 24 2.5 11L11 14M16 26Q29 24 29.5 11L21 14" pathLength="14" />
+  </g>,
+  <g key="sleep">
+    <path d="M14 4A12 12 0 1 0 28 18A10 10 0 0 1 14 4Z" pathLength="22" />
+    <path d="M23 4L27 8L23 12L19 8Z" pathLength="4" strokeWidth="1.8" />
+    <circle cx="23" cy="8" r="1.5" fill="currentColor" stroke="none" />
+  </g>,
+]
 
 const recordings = {
   0: { theme: 0, art: "golden" },
@@ -105,7 +118,6 @@ export function Soundstage({
   chooseScene: (scene: ThemeId) => void
 }) {
   const [immersive, setImmersive] = useState(false)
-  const [pageOffset, setPageOffset] = useState(0)
   const [variation, setVariation] = useState(false)
   const selected = pendingScene ?? sceneFor(scene, meditationVariant)
   const current = recordings[selected]
@@ -178,6 +190,30 @@ export function Soundstage({
       <StageArt scene={current.theme} audio={audio} volume={volume} />
       <header data-stage="header">
         <Timer seconds={seconds} setTimer={setTimer} />
+        <RadioGroup
+          data-stage="modes"
+          aria-label="Listening mode"
+          value={String(current.theme)}
+          onValueChange={(value) => {
+            if (value !== null) chooseScene(Number(value) as ThemeId)
+          }}
+        >
+          {themeOptions.map(({ label }, index) => (
+            <Radio key={label} value={String(index)} aria-label={label} title={label}>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 32 32"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.25"
+                strokeLinecap="round"
+                strokeDasharray="0.01 0.99"
+              >
+                {modeIcons[index]}
+              </svg>
+            </Radio>
+          ))}
+        </RadioGroup>
         <Button
           variant="ghost"
           size="icon"
@@ -190,30 +226,7 @@ export function Soundstage({
         </Button>
       </header>
       <div data-stage="deck">
-        <Carousel
-          data-stage="caption"
-          aria-label="Listening mode"
-          page={pageOffset + current.theme + 1}
-          onPageChange={(page) => {
-            const theme = ((page - 1) % themeOptions.length) as ThemeId
-            // Commit before the SDK checks the controlled page and springs back.
-            flushSync(() => {
-              setPageOffset(page - 1 - theme)
-              chooseScene(theme)
-            })
-          }}
-          loop
-        >
-          <CarouselViewport>
-            <CarouselContent>
-              {modeSlides.map(({ label }, index) => (
-                <CarouselItem key={index} aria-label={label}>
-                  <h1>{label}</h1>
-                </CarouselItem>
-              ))}
-            </CarouselContent>
-          </CarouselViewport>
-        </Carousel>
+        <h1 data-stage="caption">{themeOptions[current.theme].label}</h1>
         <div data-stage="controls">
           <Button
             variant="ghost"
