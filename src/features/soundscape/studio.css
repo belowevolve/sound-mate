@@ -5,6 +5,11 @@
 [data-studio="drawer"] {
   --drawer-width: min(31.5rem, calc(100vw - 1.5rem));
   --studio-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --paper-dot: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--studio-ink) 10%, transparent) 0.5px,
+    transparent 0.84px
+  );
   --accent-dot: radial-gradient(
     circle,
     color-mix(in srgb, var(--scene-light) 38%, transparent) 0.52px,
@@ -98,6 +103,15 @@
   justify-content: space-between;
   gap: 1rem;
   padding: 0.8rem 0.65rem 0.55rem 1.15rem;
+}
+
+[data-studio="drawer-header"]::before {
+  position: absolute;
+  inset: 0;
+  background: var(--accent-dot) center / 4px 4px;
+  mask-image: radial-gradient(ellipse at 85% 0%, rgb(0 0 0 / 60%), transparent 73%);
+  pointer-events: none;
+  content: "";
 }
 
 [data-studio="drawer-header"] h2 {
@@ -468,7 +482,9 @@
   flex: none;
   padding: 0.42rem 0.62rem;
   border-top: 1px solid var(--studio-line);
-  background: var(--studio-surface);
+  background:
+    var(--paper-dot) center / 4px 4px,
+    var(--studio-surface);
 }
 
 [data-studio="inspector-tabs"] button {

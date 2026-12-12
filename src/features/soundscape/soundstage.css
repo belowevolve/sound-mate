@@ -30,13 +30,12 @@
   align-items: center;
   padding: max(1.5rem, 4svh, env(safe-area-inset-top)) var(--gutter) 0;
 }
-[data-stage="modes"],
 [data-stage="controls"] {
   display: flex;
   align-items: center;
   justify-content: center;
 }
-:is([data-stage="header"], [data-stage="modes"], [data-stage="controls"]) > button {
+:is([data-stage="header"], [data-stage="controls"]) > button {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -53,43 +52,17 @@
   border-radius: 50%;
   touch-action: manipulation;
 }
-:is([data-stage="header"], [data-stage="modes"], [data-stage="controls"]) > button:focus-visible {
+:is([data-stage="header"], [data-stage="controls"]) > button:focus-visible {
   outline: 1.5px solid var(--scene-light);
   outline-offset: 3px;
 }
-:is([data-stage="header"], [data-stage="modes"], [data-stage="controls"]) > button svg {
+:is([data-stage="header"], [data-stage="controls"]) > button svg {
   width: 1.35rem;
   height: 1.35rem;
   stroke-width: 1.55;
 }
-:is([data-stage="header"], [data-stage="modes"], [data-stage="controls"]) > button:active {
+:is([data-stage="header"], [data-stage="controls"]) > button:active {
   transform: scale(0.94);
-}
-[data-stage="modes"] {
-  margin-top: 0.3rem;
-  gap: clamp(0.65rem, 3vw, 1.6rem);
-}
-[data-stage="modes"] button {
-  padding: 0 0.5rem;
-  border-radius: 0.6rem;
-  font-size: clamp(0.8rem, 3.5vw, 0.9rem);
-}
-[data-stage="modes"] [aria-selected="true"] {
-  color: var(--studio-ink);
-}
-[data-stage="modes"] button::after {
-  content: "";
-  position: absolute;
-  bottom: 1px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--scene-light);
-  scale: 0;
-  transition: scale 200ms var(--studio-ease);
-}
-[data-stage="modes"] [aria-selected="true"]::after {
-  scale: 1;
 }
 [data-stage="header"] [data-stage="timer"] {
   width: auto;
@@ -113,8 +86,12 @@
   user-select: none;
 }
 [data-stage="caption"] [data-slot="carousel-viewport"] {
+  cursor: grab;
   scrollbar-width: none;
   mask-image: linear-gradient(90deg, transparent, black 14% 86%, transparent);
+}
+[data-stage="caption"] [data-dragging] {
+  cursor: grabbing;
 }
 [data-stage="caption"] [data-slot="carousel-item"] {
   flex-basis: 100%;
@@ -127,7 +104,7 @@
 }
 [data-stage="controls"] {
   gap: clamp(1.5rem, 3vw, 3rem);
-  margin-top: clamp(1rem, 2.8svh, 2rem);
+  margin-top: clamp(1.25rem, 3.8svh, 3rem);
 }
 [data-stage="controls"] [data-studio="play"] {
   --button-icon-size: 37%;
@@ -198,13 +175,10 @@
   margin: 0 1.2rem 1.2rem;
 }
 @media (hover: hover) {
-  :is([data-stage="header"], [data-stage="modes"], [data-stage="controls"]) > button:hover,
+  :is([data-stage="header"], [data-stage="controls"]) > button:hover,
   [data-stage="times"] button:hover {
     color: var(--studio-ink);
     background-color: rgb(255 255 255 / 8%);
-  }
-  [data-stage="modes"] button:hover {
-    background: none;
   }
   [data-stage="controls"] [data-studio="play"]:hover {
     color: var(--studio-base);
@@ -229,23 +203,15 @@
   [data-stage="header"] {
     padding-top: 0.45rem;
   }
-  [data-stage="modes"] {
-    gap: 0;
-    margin-top: 0;
-  }
   [data-stage="deck"] {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    padding-inline: 1rem;
     margin-bottom: 1rem;
   }
   [data-stage="caption"] h1 {
     font-size: min(7vw, 2.4rem);
   }
   [data-stage="controls"] {
-    gap: 0.5rem;
-    margin: 0;
+    gap: 1rem;
+    margin-top: 0.75rem;
   }
   [data-stage="controls"] [data-studio="play"] {
     width: 3.1rem;

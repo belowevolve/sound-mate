@@ -1,13 +1,6 @@
 import { SoundPanel } from "./sound-panel"
 import { Button } from "@/shared/ui/button"
-import {
-  Carousel,
-  CarouselContent,
-  CarouselIndicator,
-  CarouselIndicatorGroup,
-  CarouselItem,
-  CarouselViewport,
-} from "@ui-sdk/react/carousel"
+import { Carousel, CarouselContent, CarouselItem, CarouselViewport } from "@ui-sdk/react/carousel"
 import { useEffect, useEffectEvent, useState, type ReactNode, type RefObject } from "react"
 import { Clock3, LoaderCircle, Maximize, Minimize, Pause, Play, Shuffle } from "lucide-react"
 import { StageArt } from "./stage-art"
@@ -23,11 +16,11 @@ import {
 export type Transport = "ready" | "loading" | "playing"
 
 const recordings = {
-  0: { theme: 0, art: "golden", title: "Golden Hour" },
-  1: { theme: 1, art: "tide", title: "Singing Bowls" },
-  2: { theme: 2, art: "night", title: "Nightfall" },
-  3: { theme: 1, art: "rain", title: "Quiet Forest" },
-  4: { theme: 1, art: "dune", title: "Handpan" },
+  0: { theme: 0, art: "golden" },
+  1: { theme: 1, art: "tide" },
+  2: { theme: 2, art: "night" },
+  3: { theme: 1, art: "rain" },
+  4: { theme: 1, art: "dune" },
 } as const
 
 function Timer({ seconds, setTimer }: { seconds: number; setTimer: (seconds: number) => void }) {
@@ -111,7 +104,6 @@ export function Soundstage({
   const [variation, setVariation] = useState(false)
   const selected = pendingScene ?? sceneFor(scene, meditationVariant)
   const current = recordings[selected]
-  const meditation = current.theme === 1 ? current : recordings[sceneFor(1, meditationVariant)]
   const playing = transport === "playing"
   const loading = transport === "loading"
   const title = playing ? "Pause" : loading ? "Cancel loading" : hasSession ? "Resume" : "Play"
@@ -145,7 +137,7 @@ export function Soundstage({
     if (!hasSession || !("mediaSession" in navigator)) return
     const media = navigator.mediaSession
     media.metadata = new MediaMetadata({
-      title: current.title,
+      title: themeOptions[current.theme].label,
       artist: "Sound Mate",
       artwork: [{ src: "/scenes/" + current.art + ".webp", type: "image/webp" }],
     })
@@ -202,20 +194,13 @@ export function Soundstage({
         >
           <CarouselViewport>
             <CarouselContent>
-              {[recordings[0], meditation, recordings[2]].map(({ theme, title }) => (
-                <CarouselItem key={theme}>
-                  <h1>{title}</h1>
+              {themeOptions.map(({ label }) => (
+                <CarouselItem key={label}>
+                  <h1>{label}</h1>
                 </CarouselItem>
               ))}
             </CarouselContent>
           </CarouselViewport>
-          <CarouselIndicatorGroup data-stage="modes" aria-label="Choose mode">
-            {themeOptions.map(({ label }, id) => (
-              <CarouselIndicator key={label} page={id + 1}>
-                {label}
-              </CarouselIndicator>
-            ))}
-          </CarouselIndicatorGroup>
         </Carousel>
         <div data-stage="controls">
           <Button
