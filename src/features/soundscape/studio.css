@@ -107,9 +107,9 @@
 
 [data-studio="drawer-header"]::before {
   position: absolute;
-  inset: 0;
-  background: var(--accent-dot) center / 4px 4px;
-  mask-image: radial-gradient(ellipse at 85% 0%, rgb(0 0 0 / 60%), transparent 73%);
+  inset: calc(-1 * var(--grip-height, 0px)) 0 0;
+  background: var(--accent-dot) center top / 4px 4px;
+  mask-image: radial-gradient(ellipse 75% 100% at 50% 0%, rgb(0 0 0 / 62%), transparent);
   pointer-events: none;
   content: "";
 }
@@ -782,6 +782,7 @@
 }
 [data-studio="drawer"][data-slot="drawer-content"],
 [data-studio="select-popup"][data-presentation="sheet"] {
+  --grip-height: 1.5rem;
   --sheet-backdrop: rgb(0 0 0 / 46%);
   --panel-limit: min(90dvh, var(--available-height, 90dvh));
   position: relative;
@@ -797,13 +798,12 @@
 [data-studio="select-popup"][data-presentation="sheet"]::before {
   content: "";
   display: block;
-  width: 2.4rem;
-  height: 4px;
+  width: 44px;
+  height: var(--grip-height);
   flex: none;
-  margin: 0.72rem auto 0.48rem;
-  border-radius: 4px;
-  background: var(--studio-muted);
-  opacity: 0.5;
+  margin: 0 auto;
+  background: radial-gradient(circle, var(--scene-light) 1px, transparent 1.45px) center / 4px 100%;
+  mask-image: linear-gradient(90deg, transparent, black 38% 62%, transparent);
 }
 [data-studio="select-popup"][data-presentation="sheet"] [role="option"] {
   min-height: 3rem;

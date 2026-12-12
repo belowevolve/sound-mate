@@ -50,10 +50,14 @@
   color-scheme: dark;
 }
 
-[data-studio][data-scene="1"] {
+[data-studio][data-scene="1"],
+body:has([data-studio="stage"][data-scene="1"])
+  :is([data-stage="times"], [data-studio="select-popup"]) {
   --scene-light: rgb(var(--studio-water-rgb));
 }
 
-[data-studio][data-scene="2"] {
+[data-studio][data-scene="2"],
+body:has([data-studio="stage"][data-scene="2"])
+  :is([data-stage="times"], [data-studio="select-popup"]) {
   --scene-light: rgb(var(--studio-sleep-rgb));
 }

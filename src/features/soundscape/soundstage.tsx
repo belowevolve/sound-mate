@@ -2,6 +2,7 @@ import { SoundPanel } from "./sound-panel"
 import { Button } from "@/shared/ui/button"
 import { Carousel, CarouselContent, CarouselItem, CarouselViewport } from "@ui-sdk/react/carousel"
 import { useEffect, useEffectEvent, useState, type ReactNode, type RefObject } from "react"
+import { flushSync } from "react-dom"
 import { Clock3, LoaderCircle, Maximize, Minimize, Pause, Play, Shuffle } from "lucide-react"
 import { StageArt } from "./stage-art"
 import type { SoundscapeAudio } from "./audio"
@@ -14,6 +15,9 @@ import {
 } from "./session"
 
 export type Transport = "ready" | "loading" | "playing"
+
+// The SDK recenters only at rest. Leave room for a second swipe during momentum.
+const modeSlides = [...themeOptions, ...themeOptions]
 
 const recordings = {
   0: { theme: 0, art: "golden" },
@@ -101,6 +105,7 @@ export function Soundstage({
   chooseScene: (scene: ThemeId) => void
 }) {
   const [immersive, setImmersive] = useState(false)
+  const [pageOffset, setPageOffset] = useState(0)
   const [variation, setVariation] = useState(false)
   const selected = pendingScene ?? sceneFor(scene, meditationVariant)
   const current = recordings[selected]
@@ -188,14 +193,21 @@ export function Soundstage({
         <Carousel
           data-stage="caption"
           aria-label="Listening mode"
-          page={current.theme + 1}
-          onPageChange={(page) => chooseScene((page - 1) as ThemeId)}
+          page={pageOffset + current.theme + 1}
+          onPageChange={(page) => {
+            const theme = ((page - 1) % themeOptions.length) as ThemeId
+            // Commit before the SDK checks the controlled page and springs back.
+            flushSync(() => {
+              setPageOffset(page - 1 - theme)
+              chooseScene(theme)
+            })
+          }}
           loop
         >
           <CarouselViewport>
             <CarouselContent>
-              {themeOptions.map(({ label }) => (
-                <CarouselItem key={label}>
+              {modeSlides.map(({ label }, index) => (
+                <CarouselItem key={index} aria-label={label}>
                   <h1>{label}</h1>
                 </CarouselItem>
               ))}
