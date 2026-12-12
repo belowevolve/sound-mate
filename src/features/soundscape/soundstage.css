@@ -72,6 +72,9 @@
   position: relative;
   --mode-ease: cubic-bezier(0.32, 0.14, 0.27, 1);
 }
+[data-stage="mode-light"]:not([data-visible]) {
+  display: none;
+}
 [data-stage="mode-light"] {
   position: absolute;
   inset: 0 auto auto 0;
