@@ -1,6 +1,10 @@
 import { SoundPanel } from "./sound-panel"
 import { Button } from "@/shared/ui/button"
-import { Radio, RadioGroup } from "@ui-sdk/react/radio"
+import {
+  SegmentedControl,
+  SegmentedControlIndicator,
+  SegmentedControlItem,
+} from "@ui-sdk/react/segmented-control"
 import { useEffect, useEffectEvent, useState, type ReactNode, type RefObject } from "react"
 import { Clock3, LoaderCircle, Maximize, Minimize, Pause, Play, Shuffle } from "lucide-react"
 import { StageArt } from "./stage-art"
@@ -190,30 +194,6 @@ export function Soundstage({
       <StageArt scene={current.theme} audio={audio} volume={volume} />
       <header data-stage="header">
         <Timer seconds={seconds} setTimer={setTimer} />
-        <RadioGroup
-          data-stage="modes"
-          aria-label="Listening mode"
-          value={String(current.theme)}
-          onValueChange={(value) => {
-            if (value !== null) chooseScene(Number(value) as ThemeId)
-          }}
-        >
-          {themeOptions.map(({ label }, index) => (
-            <Radio key={label} value={String(index)} aria-label={label} title={label}>
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 32 32"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.25"
-                strokeLinecap="round"
-                strokeDasharray="0.01 0.99"
-              >
-                {modeIcons[index]}
-              </svg>
-            </Radio>
-          ))}
-        </RadioGroup>
         <Button
           variant="ghost"
           size="icon"
@@ -226,7 +206,36 @@ export function Soundstage({
         </Button>
       </header>
       <div data-stage="deck">
-        <h1 data-stage="caption">{themeOptions[current.theme].label}</h1>
+        <SegmentedControl
+          data-stage="modes"
+          aria-label="Listening mode"
+          value={String(current.theme)}
+          onValueChange={(value) => {
+            if (value !== null) chooseScene(Number(value) as ThemeId)
+          }}
+        >
+          <SegmentedControlIndicator data-stage="mode-light" />
+          {themeOptions.map(({ label }, index) => (
+            <SegmentedControlItem
+              key={label}
+              value={String(index)}
+              aria-label={label}
+              title={label}
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 32 32"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.25"
+                strokeLinecap="round"
+                strokeDasharray="0.01 0.99"
+              >
+                {modeIcons[index]}
+              </svg>
+            </SegmentedControlItem>
+          ))}
+        </SegmentedControl>
         <div data-stage="controls">
           <Button
             variant="ghost"
