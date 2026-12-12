@@ -26,4 +26,4 @@ pnpm-debug.log*
 /src/features/soundscape/engine.wasm
 
 # Vercel project link and local deployment output
-.vercel/
+.vercel

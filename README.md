@@ -1,4 +1,6 @@
-![Sound Mate — Focus · Meditation · Sleep](public/cover.png)
+[![Sound Mate — Focus · Meditation · Sleep](public/cover.png)](https://sound-mate.vercel.app/)
+
+<p align="center"><a href="https://sound-mate.vercel.app/"><strong>Открыть Sound Mate ↗</strong></a></p>
 
 **Sound Mate** собирает музыку прямо в браузере. В наушниках звучат фортепиано, виолончель, мягкие ударные и полевые записи. Пока вы слушаете, меняются аранжировка и рисунок частиц на экране.
 
