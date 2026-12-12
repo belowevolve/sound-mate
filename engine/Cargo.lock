@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "belowevolve-audio"
+name = "sound-mate-audio"
 version = "0.1.0"

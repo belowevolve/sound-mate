@@ -196,7 +196,7 @@ export class SoundscapeAudio {
 
     if (this.disposed) return
 
-    const node = new AudioWorkletNode(this.context, "belowevolve-soundscape", {
+    const node = new AudioWorkletNode(this.context, "sound-mate-soundscape", {
       numberOfInputs: 0,
       outputChannelCount: [2],
       processorOptions: { module, seed },

@@ -370,4 +370,4 @@ class SoundscapeProcessor extends AudioWorkletProcessor {
   }
 }
 
-registerProcessor("belowevolve-soundscape", SoundscapeProcessor)
+registerProcessor("sound-mate-soundscape", SoundscapeProcessor)

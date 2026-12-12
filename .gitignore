@@ -24,3 +24,6 @@ pnpm-debug.log*
 # Rust build output
 /engine/target/
 /src/features/soundscape/engine.wasm
+
+# Vercel project link and local deployment output
+.vercel/

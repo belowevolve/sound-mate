@@ -30,6 +30,6 @@ if ((await build.exited) !== 0) {
 
 // Vite imports the finished binary as a hashed asset.
 await copyFile(
-  "engine/target/wasm32-unknown-unknown/release/belowevolve_audio.wasm",
+  "engine/target/wasm32-unknown-unknown/release/sound_mate_audio.wasm",
   "src/features/soundscape/engine.wasm",
 )

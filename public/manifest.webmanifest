@@ -1,8 +1,10 @@
 {
   "id": "/",
-  "name": "After Hours",
-  "short_name": "After Hours",
+  "name": "Sound Mate",
+  "short_name": "Sound Mate",
   "start_url": "/",
+  "theme_color": "#090a0e",
+  "background_color": "#090a0e",
   "display": "standalone",
   "icons": [
     { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }

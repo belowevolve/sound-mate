@@ -1,0 +1,53 @@
+![Sound Mate — Focus · Meditation · Sleep](public/cover.png)
+
+**Sound Mate** собирает музыку прямо в браузере. В наушниках звучат фортепиано, виолончель, мягкие ударные и полевые записи. Пока вы слушаете, меняются аранжировка и рисунок частиц на экране.
+
+<p align="center">
+  <img src="docs/screens/focus.png" width="32%" alt="Focus — золотые нити Golden Hour">
+  <img src="docs/screens/meditation.png" width="32%" alt="Meditation — круги на воде под звуки поющих чаш">
+  <img src="docs/screens/sleep.png" width="32%" alt="Sleep — звёздное небо Nightfall">
+</p>
+
+## Что послушать
+
+| Режим | Как звучит | Что настроить |
+| --- | --- | --- |
+| **Focus** · Golden Hour | Ломаный ритм, контрабас и короткие фразы фортепиано | Выберите настроение в Session или уберите ударные в Mixer. |
+| **Meditation** | Поющие чаши, лес с редкими голосами птиц или хэндпан со струнными | Откройте Sound settings → Session → Meditation soundscape. |
+| **Sleep** · Nightfall | Тихая комната, редкие ноты и синтезированный прибой | Подберите громкость Shore и включите таймер. |
+
+Нажмите **Play**, чтобы начать. Касание экрана сдвигает частицы, а в Meditation оставляет круги на воде. Кнопка в правом верхнем углу скрывает управление. На компьютере пробел ставит музыку на паузу.
+
+**Таймер** считает минуты прослушивания. Во время паузы отсчёт останавливается, а последние 20 секунд звук плавно затихает. Настройки сохраняются в браузере. Свои записи можно добавить во вкладке Track, они остаются в текущей вкладке браузера.
+
+## Как это работает
+
+Аудиодвижок на Rust компилируется в WebAssembly и работает в AudioWorklet. Он передаёт время каждой ноты и удара с точностью до сэмпла. WebGL учитывает задержку аудиовыхода и меняет движение частиц в такт. При смене режима те же точки перемещаются в новую сцену.
+
+[Устройство движка](engine/README.md) · [Разбор звука](engine/AUDIO-ANALYSIS.md) · [Источники записей](engine/samples/SOURCES.md) · [Обложки](docs/landscapes.md) · [Лицензии шрифтов и графики](public/licenses)
+
+## Запуск
+
+Понадобятся [Bun](https://bun.sh/) версии 1.4.5 или новее и [Rust через rustup](https://rustup.rs/).
+
+```sh
+git clone https://github.com/belowevolve/sound-mate.git
+cd sound-mate
+rustup target add wasm32-unknown-unknown
+bun install --frozen-lockfile
+bun run dev
+```
+
+Команда `bun run dev` собирает аудиодвижок перед запуском Vite. После правок в Rust выполните `bun run audio:build` и обновите страницу.
+
+### Проверки и сборка
+
+```sh
+bun run lint
+bun --bun tsc --noEmit
+bun test
+cargo test --release --manifest-path engine/Cargo.toml
+bun run build
+```
+
+Готовый сайт находится в `dist/client`. Для воспроизведения через AudioWorklet откройте его по HTTPS или на localhost.

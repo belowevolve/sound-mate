@@ -1,0 +1,6 @@
+engine/target/
+dist/
+node_modules/
+.tanstack/
+src/features/soundscape/engine.wasm
+docs/

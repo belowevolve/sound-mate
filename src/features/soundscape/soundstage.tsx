@@ -142,7 +142,7 @@ export function Soundstage({
     const media = navigator.mediaSession
     media.metadata = new MediaMetadata({
       title: current.title,
-      artist: "After Hours",
+      artist: "Sound Mate",
       artwork: [{ src: "/scenes/" + current.art + ".webp", type: "image/webp" }],
     })
     return () => {
@@ -172,7 +172,7 @@ export function Soundstage({
       data-studio="stage"
       data-immersive={immersive}
       data-scene={current.theme}
-      aria-label="After Hours"
+      aria-label="Sound Mate"
     >
       <StageArt scene={current.theme} audio={audio} volume={volume} />
       <header data-stage="header">
