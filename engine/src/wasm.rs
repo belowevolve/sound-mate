@@ -86,6 +86,7 @@ pub extern "C" fn audio_mix(
     forest_birds: f32,
     bowl_resonance: f32,
     forest_bird_spacing: f32,
+    shore: f32,
 ) {
     STATE.with_borrow_mut(|state| {
         if let Some(state) = state {
@@ -125,6 +126,7 @@ pub extern "C" fn audio_mix(
                 forest_birds,
                 bowl_resonance,
                 forest_bird_spacing,
+                shore,
             });
         }
     });

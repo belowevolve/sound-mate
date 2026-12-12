@@ -34,7 +34,7 @@ pub use themes::Theme;
 use themes::{Blend, Scenes};
 
 // Meter order matches layerKeys in the browser.
-pub const LAYERS: usize = 16;
+pub const LAYERS: usize = 17;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum SampleSlot {
@@ -101,6 +101,7 @@ pub struct Mix {
     pub width: f32,
     pub meditation_air: f32,
     pub sleep_room: f32,
+    pub shore: f32,
     pub forest_ambience: f32,
     pub forest_birds: f32,
     pub forest_bird_spacing: f32,
@@ -120,27 +121,28 @@ pub struct Mix {
 impl Default for Mix {
     fn default() -> Self {
         Self {
-            tempo: 96.0,
+            tempo: 82.0,
             volume: 0.68,
-            movement: 0.34,
-            kick: 0.39,
-            snare: 0.25,
+            movement: 0.26,
+            kick: 0.36,
+            snare: 0.2,
             snare_tone: 0.38,
-            hats: 0.29,
+            hats: 0.22,
             bass: 0.53,
             pad: 0.66,
             keys: 0.22,
             brightness: 0.37,
             texture: 0.23,
-            air: 0.37,
+            air: 0.28,
             hat_decay: 0.47,
             bass_tone: 0.39,
             bass_sustain: 0.57,
             space: 0.53,
             drift: 0.55,
-            width: 0.42,
+            width: 0.62,
             meditation_air: 0.65,
             sleep_room: 0.65,
+            shore: 0.55,
             forest_ambience: 0.65,
             forest_birds: 0.16,
             forest_bird_spacing: 49.0,
@@ -188,6 +190,7 @@ impl Mix {
             width: level(self.width, defaults.width),
             meditation_air: level(self.meditation_air, defaults.meditation_air),
             sleep_room: level(self.sleep_room, defaults.sleep_room),
+            shore: level(self.shore, defaults.shore),
             forest_ambience: level(self.forest_ambience, defaults.forest_ambience),
             forest_birds: level(self.forest_birds, defaults.forest_birds),
             forest_bird_spacing: if self.forest_bird_spacing.is_finite() {
@@ -238,6 +241,7 @@ impl Mix {
         self.drift += (target.drift - self.drift) * amount;
         self.width += (target.width - self.width) * amount;
         self.meditation_air += (target.meditation_air - self.meditation_air) * amount;
+        self.shore += (target.shore - self.shore) * amount;
         self.sleep_room += (target.sleep_room - self.sleep_room) * amount;
         self.forest_ambience += (target.forest_ambience - self.forest_ambience) * amount;
         self.forest_birds += (target.forest_birds - self.forest_birds) * amount;
@@ -330,6 +334,7 @@ pub struct Engine {
     side_cut: f32,
     theme: Blend,
     ambient: Scenes,
+    shore: sleep::Shore,
 }
 
 impl Engine {
@@ -389,6 +394,7 @@ impl Engine {
             side_cut: lowpass_amount(170.0, rate.recip()),
             theme: Blend::new(),
             ambient: Scenes::new(rate, seed),
+            shore: sleep::Shore::new(rate, seed),
         }
     }
 
@@ -423,6 +429,9 @@ impl Engine {
         self.arrangement.reseed(seed);
         self.motifs.reseed(seed);
         self.ambient.reseed(seed);
+        if self.step == 0 {
+            self.shore = sleep::Shore::new(self.rate, seed);
+        }
     }
 
     fn advance_bar(&mut self, beat: f64) -> bool {
@@ -452,7 +461,10 @@ impl Engine {
 
     /// Begin a live handoff while retaining the shared playhead and mixer.
     pub fn set_theme(&mut self, theme: Theme) {
-        self.theme.select(theme, self.played_frames == 0);
+        self.theme.select(
+            theme,
+            self.played_frames == 0 || !self.playing && self.playback_gain == 0.0,
+        );
     }
 
     /// Use the saved preset immediately before the first sound.
@@ -838,16 +850,16 @@ impl Engine {
         let space = rhythmic_space(self.mix.tempo);
         // Keep the written groove separate from the slow arrangement fades.
         let kick = self.kick.sample(dt, dt * 900.0, 1.0, 1.0)[0] * self.mix.kick * rhythm * 0.46;
-        let snare_source = self.snares.sample(dt, dt * 500.0, 1.0, 1.0)[0]
-            + self.ghost_snare.sample(dt, dt * 500.0, 1.0, 1.0)[0];
+        let snare_source = self.snares.sample(dt, dt * 280.0, 1.0, 1.0)[0]
+            + self.ghost_snare.sample(dt, dt * 280.0, 1.0, 1.0)[0];
         let snare_tone = lowpass_amount(1200.0 + 8200.0 * self.mix.snare_tone, dt);
         self.snare_filter += (snare_source - self.snare_filter) * snare_tone;
         let snare = self.snare_filter * self.mix.snare * rhythm * 0.52;
         let hat_release = 1.0 - dt / ((0.024 + 0.24 * self.mix.hat_decay) * (1.0 - 0.42 * space));
-        let hat_source = self.hats.sample(dt, dt * 550.0, hat_release, hat_release)[0]
+        let hat_source = self.hats.sample(dt, dt * 360.0, hat_release, hat_release)[0]
             + self
                 .ghost_hat
-                .sample(dt, dt * 550.0, hat_release, hat_release)[0];
+                .sample(dt, dt * 360.0, hat_release, hat_release)[0];
         let hat_tone = lowpass_amount(1700.0 + 10_000.0 * self.mix.air, dt);
         self.hat_filter += (hat_source - self.hat_filter) * hat_tone;
         let hats = self.hat_filter * self.mix.hats * rhythm * 0.39;
@@ -894,6 +906,11 @@ impl Engine {
             * 0.18
             * (1.0 - 0.28 * rhythm)
             * (1.0 - 0.21 * self.foreground);
+        let shore = if gains[2] > 0.0 {
+            self.shore.sample(self.rate)
+        } else {
+            [0.0; 2]
+        };
         let playback = self.playback_gain;
         let mut output = [0.0; 2];
         for (frame, width) in output.iter_mut().zip([self.mix.width, -self.mix.width]) {
@@ -912,15 +929,18 @@ impl Engine {
                 pad,
                 keys,
                 texture,
-                (ambient.beds[0][0] + ambient.beds[0][1] * width) * self.mix.meditation_air,
-                (ambient.leads[3][0] + ambient.leads[3][1] * width) * self.mix.handpan,
-                (ambient.leads[1][0] + ambient.leads[1][1] * width) * self.mix.sleep_piano,
+                (ambient.beds[0][0] + ambient.beds[0][1] * width) * self.mix.meditation_air * 1.28,
+                (ambient.leads[3][0] + ambient.leads[3][1] * width) * self.mix.handpan * 0.58,
+                (ambient.leads[1][0] + ambient.leads[1][1] * width) * self.mix.sleep_piano * 0.43,
                 (ambient.leads[0][0] + ambient.leads[0][1] * width) * self.mix.bowls,
                 (ambient.strings[0] + ambient.strings[1] * width) * self.mix.handpan_strings,
-                (ambient.beds[1][0] + ambient.beds[1][1] * width) * self.mix.sleep_room,
-                (ambient.beds[2][0] + ambient.beds[2][1] * width) * self.mix.forest_ambience,
-                (ambient.leads[2][0] + ambient.leads[2][1] * width) * self.mix.forest_birds,
-                (ambient.resonance[0] + ambient.resonance[1] * width) * self.mix.bowl_resonance,
+                (ambient.beds[1][0] + ambient.beds[1][1] * width) * self.mix.sleep_room * 1.55,
+                (ambient.beds[2][0] + ambient.beds[2][1] * width) * self.mix.forest_ambience * 1.60,
+                (ambient.leads[2][0] + ambient.leads[2][1] * width) * self.mix.forest_birds * 1.32,
+                (ambient.resonance[0] + ambient.resonance[1] * width)
+                    * self.mix.bowl_resonance
+                    * 1.20,
+                (shore[0] + shore[1] * width) * gains[2] * self.mix.shore,
             ];
             for (peak, stem) in self.levels.iter_mut().zip(stems) {
                 *peak = peak.max((stem * playback).abs());
@@ -932,6 +952,6 @@ impl Engine {
         // Keep low frequencies stable across headphones and mono speakers.
         self.side_low += (side - self.side_low) * self.side_cut;
         let side = side - self.side_low;
-        [mid + side, mid - side].map(|sample| (sample * 1.6).tanh() * self.mix.volume * playback)
+        [mid + side, mid - side].map(|sample| (sample * 2.15).tanh() * self.mix.volume * playback)
     }
 }

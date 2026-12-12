@@ -54,7 +54,12 @@ export type SampleAudio = {
 
 export type Sample = SampleAudio & { name: string }
 
+export type BankSlot = "meditationAir" | "sleepRoom" | "forestAmbience" | "handpan"
+export type BankTake = { source: number; take: number; planes: Float32Array<ArrayBuffer> }
+
 export type AudioCommand =
+  | { type: "bank"; slot: BankSlot; takes: BankTake[] }
+  | { type: "timer"; seconds: number; revision: number }
   | { type: "play"; playing: boolean }
   | { type: "arrangement"; session: SessionStart }
   | { type: "theme"; theme: SceneId }
@@ -66,7 +71,9 @@ export type AudioCommand =
   | ({ type: "preview"; request: number } & PreviewSelection)
 
 export type AudioEvent =
+  | { type: "meditation-strike"; time: number; strength: number; theme: SceneId }
+  | { type: "bank-ready"; slot: BankSlot; ok: boolean }
   | { type: "ready" }
   | { type: "levels"; values: number[]; section: number; theme: SceneId }
-  | { type: "meditation-strike"; time: number; strength: number; theme: SceneId }
+  | { type: "countdown"; seconds: number; revision: number }
   | { type: "preview"; request: number; audio: SampleAudio | null }

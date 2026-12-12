@@ -68,7 +68,7 @@ export function SessionControls({
       )}
       {settings.theme === 1 && (
         <SettingSelect
-          label="Meditation variation"
+          label="Meditation soundscape"
           value={settings.meditationVariant}
           options={[...meditationVariants]}
           description="Switches the sound while the session is playing."

@@ -1,11 +1,13 @@
 import engineUrl from "./engine.wasm?url&no-inline"
 import processorUrl from "./processor.ts?worker&url"
+import { banks, fetchBank } from "./banks"
 import { layerKeys, type Mix } from "./mix"
 import {
   isSampleSlot,
   sampleLimits,
   type AudioCommand,
   type AudioEvent,
+  type BankSlot,
   type PreviewSelection,
   type Sample,
   type SampleAudio,
@@ -13,6 +15,28 @@ import {
   type SourceWeights,
 } from "./protocol"
 import { sceneFor, type SceneId, type SessionStart } from "./session"
+
+// Compile off the render thread and share the compiled module across retries.
+let modulePromise: Promise<WebAssembly.Module> | undefined
+
+export function prepareEngine() {
+  modulePromise ??= fetch(engineUrl)
+    .then(async (response) => {
+      if (!response.ok) throw new Error("Could not load the audio engine.")
+      if (
+        response.headers.get("content-type") === "application/wasm" &&
+        WebAssembly.compileStreaming
+      ) {
+        return WebAssembly.compileStreaming(response)
+      }
+      return WebAssembly.compile(await response.arrayBuffer())
+    })
+    .catch((reason) => {
+      modulePromise = undefined
+      throw reason
+    })
+  return modulePromise
+}
 
 type Preview = {
   request: number
@@ -22,10 +46,12 @@ type Preview = {
 
 export class SoundscapeAudio {
   private context = new AudioContext()
+  private previewLevel = this.context.createGain()
   private node?: AudioWorkletNode
   private nodeLoading?: Promise<void>
   private arrangement?: SessionStart
   private hasSession = false
+  private changeOpening?: () => void
   private playing = false
   private disposed = false
   private mix: Mix
@@ -38,21 +64,65 @@ export class SoundscapeAudio {
   private sourceWeights = new Map<SampleSlot, SourceWeights>()
   private section = 0
   private theme: SceneId = 0
-  readonly analyser = this.context.createAnalyser()
   levels = Array.from(layerKeys, () => 0)
+  private downloads = new AbortController()
+  private bankLoads = new Map<BankSlot, Promise<void>>()
+  private bankCallbacks = new Map<BankSlot, (ok: boolean) => void>()
   meditationStrike: { time: number; strength: number } | null = null
+  private timerRevision = 0
+  private timerSeconds = 0
+  private onCountdown: (seconds: number) => void
 
   constructor(
     mix: Mix,
     onError: (message: string) => void,
+    onCountdown: (seconds: number) => void,
     onSection: (section: number) => void,
     onPreviewChange: (selection: PreviewSelection | null) => void,
   ) {
     this.mix = mix
+    this.onCountdown = onCountdown
     this.onError = onError
     this.onSection = onSection
     this.onPreviewChange = onPreviewChange
-    this.analyser.fftSize = 2048
+    this.previewLevel.gain.value = mix.volume / 100
+    this.previewLevel.connect(this.context.destination)
+  }
+
+  private loadBank(slot: BankSlot) {
+    const current = this.bankLoads.get(slot)
+    if (current) return current
+    const pending = fetchBank(slot, this.downloads.signal)
+      .then(
+        (takes) =>
+          new Promise<void>((resolve, reject) => {
+            if (!this.node || this.disposed) return reject(new Error("Audio session closed."))
+            this.bankCallbacks.set(slot, (ok) => {
+              if (ok) resolve()
+              else reject(new Error("Could not prepare the recordings. Try again."))
+            })
+            const command: AudioCommand = { type: "bank", slot, takes }
+            this.node.port.postMessage(
+              command,
+              takes.map((take) => take.planes.buffer),
+            )
+          }),
+      )
+      .catch((reason) => {
+        this.bankLoads.delete(slot)
+        throw reason
+      })
+    this.bankLoads.set(slot, pending)
+    return pending
+  }
+
+  get initialized() {
+    return this.hasSession
+  }
+
+  async prepareScene(scene: SceneId) {
+    const slot = banks[scene]
+    if (slot) await this.loadBank(slot)
   }
 
   async play(start?: SessionStart) {
@@ -63,12 +133,28 @@ export class SoundscapeAudio {
 
     // Resume inside the user gesture before waiting on network requests.
     await this.context.resume()
+    if (this.disposed) return
 
     if (!this.arrangement) throw new Error("Missing sound settings.")
     await this.prepareNode(start?.seed ?? 1)
     if (this.disposed) return
 
     if (!this.hasSession) {
+      // A new selection can overtake a slow download during the first Play.
+      while (!this.disposed) {
+        const opening = this.theme
+        const changed = new Promise<void>((resolve) => {
+          this.changeOpening = resolve
+        })
+        try {
+          await Promise.race([this.prepareScene(opening), changed])
+        } finally {
+          this.changeOpening = undefined
+        }
+        if (opening === this.theme) break
+      }
+      if (this.disposed) return
+      this.setTimer(this.timerSeconds)
       this.hasSession = true
       // Auditioning can prepare the node before playback. Apply the latest choices here.
       this.post({ type: "arrangement", session: this.arrangement })
@@ -102,18 +188,17 @@ export class SoundscapeAudio {
   }
 
   private async createNode(seed: number) {
-    const [response] = await Promise.all([
-      fetch(engineUrl),
+    const [module] = await Promise.all([
+      prepareEngine(),
       this.context.audioWorklet.addModule(processorUrl),
     ])
-    if (!response.ok) throw new Error("Could not load the audio engine.")
-    const bytes = await response.arrayBuffer()
+
     if (this.disposed) return
 
     const node = new AudioWorkletNode(this.context, "belowevolve-soundscape", {
       numberOfInputs: 0,
       outputChannelCount: [2],
-      processorOptions: { bytes, seed },
+      processorOptions: { module, seed },
     })
     // Wait until Rust has initialized its buffers before sending controls.
     await new Promise<void>((resolve, reject) => {
@@ -134,7 +219,10 @@ export class SoundscapeAudio {
     node.onprocessorerror = () =>
       this.onError("The audio engine stopped. Press Play to resume audio.")
     node.port.onmessage = ({ data }: MessageEvent<AudioEvent>) => {
-      if (data.type === "levels") {
+      if (data.type === "bank-ready") {
+        this.bankCallbacks.get(data.slot)?.(data.ok)
+        this.bankCallbacks.delete(data.slot)
+      } else if (data.type === "levels") {
         this.levels = data.values
         if (data.theme === this.theme && data.section !== this.section) {
           this.section = data.section
@@ -154,14 +242,22 @@ export class SoundscapeAudio {
                 (context.outputLatency ?? 0)) *
                 1000
         this.meditationStrike = { time, strength: data.strength }
+      } else if (data.type === "countdown") {
+        if (!data.seconds) this.stopPreview()
+        if (data.revision === this.timerRevision) {
+          if (!data.seconds) this.playing = false
+          this.onCountdown(data.seconds)
+        }
+        if (!data.seconds && this.playing && data.revision !== this.timerRevision) {
+          // A replacement timer crossed the previous deadline in transit.
+          this.post({ type: "play", playing: true })
+        }
       } else if (data.type === "preview" && this.preview?.request === data.request) {
         if (data.audio) this.playPreview(this.preview, data.audio)
         else this.stopPreview()
       }
     }
-    // The display reads the same master signal sent to the speakers.
-    node.connect(this.analyser)
-    this.analyser.connect(this.context.destination)
+    node.connect(this.context.destination)
   }
 
   async togglePreview(selection: PreviewSelection) {
@@ -183,6 +279,13 @@ export class SoundscapeAudio {
         else this.stopPreview()
       } else {
         await this.prepareNode(1)
+        if (
+          slot === "meditationAir" ||
+          slot === "sleepRoom" ||
+          slot === "forestAmbience" ||
+          slot === "handpan"
+        )
+          await this.loadBank(slot)
         if (this.preview === preview)
           this.post({ type: "preview", request: preview.request, ...selection })
       }
@@ -212,7 +315,7 @@ export class SoundscapeAudio {
     const fade = this.context.createGain()
     source.buffer = buffer
     // Audition on a separate path so the sequencer and its meters stay untouched.
-    source.connect(gain).connect(fade).connect(this.context.destination)
+    source.connect(gain).connect(fade).connect(this.previewLevel)
     const now = this.context.currentTime
     const end = now + buffer.duration
     const attack = Math.min(0.008, buffer.duration * 0.2)
@@ -253,9 +356,14 @@ export class SoundscapeAudio {
     this.node?.port.postMessage(command)
   }
 
+  setTimer(seconds: number) {
+    this.timerSeconds = seconds
+    this.post({ type: "timer", seconds, revision: ++this.timerRevision })
+  }
+
   pause() {
-    this.playing = false
     this.meditationStrike = null
+    this.playing = false
     this.post({ type: "play", playing: false })
   }
 
@@ -263,11 +371,13 @@ export class SoundscapeAudio {
     this.meditationStrike = null
     this.stopPreview()
     this.theme = theme
+    this.changeOpening?.()
     this.section = -1
     if (this.hasSession) this.post({ type: "theme", theme })
   }
 
   setMix(mix: Mix) {
+    this.previewLevel.gain.setTargetAtTime(mix.volume / 100, this.context.currentTime, 0.02)
     this.mix = mix
     this.post({ type: "mix", mix })
   }
@@ -353,10 +463,13 @@ export class SoundscapeAudio {
 
   dispose() {
     this.disposed = true
+    this.changeOpening?.()
+    this.downloads.abort()
+    for (const done of this.bankCallbacks.values()) done(false)
+    this.bankCallbacks.clear()
     this.preview = undefined
     this.node?.port.close()
     this.node?.disconnect()
-    this.analyser.disconnect()
     void this.context.close().catch(() => undefined)
   }
 }

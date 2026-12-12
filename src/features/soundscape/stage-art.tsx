@@ -1,28 +1,15 @@
 import { useEffect, useRef, type RefObject } from "react"
 import type { SoundscapeAudio } from "./audio"
-import { layerKeys } from "./mix"
+import { layerKeys, type Layer } from "./mix"
 import type { ThemeId } from "./session"
-import { createFields } from "./stage-fields"
-import { waterline } from "./stage-forms"
+import { createFields, type Frame } from "./stage-fields"
 
-const kick = layerKeys.indexOf("kick")
-const snare = layerKeys.indexOf("snare")
-const bass = layerKeys.indexOf("bass")
-const keys = layerKeys.indexOf("keys")
-const pad = layerKeys.indexOf("pad")
-const hats = layerKeys.indexOf("hats")
-const sleepRoom = layerKeys.indexOf("sleepRoom")
-const meditationAir = layerKeys.indexOf("meditationAir")
-const forestAmbience = layerKeys.indexOf("forestAmbience")
-const ambienceLayers = [sleepRoom, meditationAir, forestAmbience]
-const handpan = layerKeys.indexOf("handpan")
-const strings = layerKeys.indexOf("handpanStrings")
-const bowls = layerKeys.indexOf("bowls")
-const piano = layerKeys.indexOf("sleepPiano")
-const transitionSeconds = 0.85
-const dropCount = 3
-
-type WaterStrike = { x: number; y: number; strength: number; time: number }
+const channels: Layer[][] = [
+  ["kick", "bass", "snare"],
+  ["bowls", "forestAmbience", "handpan"],
+  ["sleepPiano", "shore", "sleepRoom"],
+]
+const indices = channels.map((row) => row.map((key) => layerKeys.indexOf(key)))
 
 export function StageArt({
   scene,
@@ -33,278 +20,151 @@ export function StageArt({
   audio: RefObject<SoundscapeAudio | null>
   volume: number
 }) {
-  const fieldsCanvas = useRef<HTMLCanvasElement>(null)
-  const sceneRef = useRef(scene)
-  const volumeRef = useRef(volume)
-  const repaint = useRef<(() => void) | null>(null)
-
+  const element = useRef<HTMLCanvasElement>(null)
+  const controls = useRef({ scene, volume })
+  const refresh = useRef<() => void>(() => {})
   useEffect(() => {
-    sceneRef.current = scene
-    volumeRef.current = volume
-    repaint.current?.()
+    controls.current = { scene, volume }
+    refresh.current()
   }, [scene, volume])
 
   useEffect(() => {
-    const field = fieldsCanvas.current
-    const stage = field?.parentElement
-    if (!field || !stage) return
-    const title = stage.querySelector<HTMLElement>('[data-studio="stage-content"]')
-
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)")
-    let frame = 0
-    let last = 0
-    let seconds = 0
-    let width = 0
-    let height = 0
-    let fields = createFields(field)
-    let destination = sceneRef.current
-    const shape = new Float32Array(3)
-    shape[destination] = 1
-    let from = shape.slice()
-    let transition = transitionSeconds
-    let lastLevels: readonly number[] | undefined
-    const peaks = new Float32Array(layerKeys.length)
-    const previous = new Float32Array(layerKeys.length)
-    const accents = new Float32Array(layerKeys.length)
-    const attacks = new Float32Array(layerKeys.length)
-    const strikes: WaterStrike[] = []
+    const canvas = element.current
+    if (!canvas) return
+    const motion = matchMedia("(prefers-reduced-motion: reduce)")
+    let fields = createFields(canvas)
+    const frame: Frame = {
+      mix: new Float32Array(3),
+      time: 0,
+      signal: new Float32Array(3),
+      pointer: new Float32Array(3),
+      drops: new Float32Array(16),
+      center: 0,
+    }
+    let previous = performance.now(),
+      request = 0
+    let nextDrop = 0,
+      dropIndex = 0,
+      destination = controls.current.scene
     let lastStrike: SoundscapeAudio["meditationStrike"] = null
-    const drops = new Float32Array(dropCount * 4)
-    const pointer = { x: 0, y: 0, targetX: 0, targetY: 0, stir: 0, strength: 0, inside: false }
-    let typeGlow = ""
-    let fieldOpacity = ""
+    frame.mix[destination] = 1
 
-    function addStrike(strike: WaterStrike) {
-      if (strikes.length >= dropCount) strikes.shift()
-      strikes.push(strike)
+    function drop(x: number, y: number, age: number, strength: number) {
+      const offset = 4 * (dropIndex++ % 4)
+      frame.drops.set([x, y, age, strength], offset)
     }
-
-    function update(delta: number, now: number) {
-      const current = sceneRef.current
-      if (motion.matches) {
-        destination = current
-        shape.fill(0)
-        shape[current] = 1
-        transition = transitionSeconds
-        peaks.fill(0)
-        previous.fill(0)
-        attacks.fill(0)
-        accents.fill(0)
-        strikes.length = 0
-        pointer.strength = 0
-        title?.style.removeProperty("--title-energy")
-        typeGlow = ""
-        return
+    function draw(delta: number, now: number) {
+      const { scene, volume } = controls.current
+      if (scene !== destination) {
+        destination = scene
+        nextDrop = 0
+        frame.drops.fill(0)
+        frame.signal.fill(0)
       }
-
-      seconds += delta
-      if (current !== destination) {
-        destination = current
-        from = shape.slice()
-        transition = 0
-      }
-      if (transition < transitionSeconds) {
-        transition = Math.min(transitionSeconds, transition + delta)
-        const progress = transition / transitionSeconds
-        const ease = progress * progress * (3 - 2 * progress)
-        for (let index = 0; index < shape.length; index++) {
-          shape[index] = from[index] + (Number(current === index) - from[index]) * ease
-        }
-      }
-
-      pointer.x += (pointer.targetX - pointer.x) * Math.min(1, delta * 6)
-      pointer.y += (pointer.targetY - pointer.y) * Math.min(1, delta * 6)
-      pointer.strength +=
-        ((pointer.inside ? pointer.stir : 0) - pointer.strength) * Math.min(1, delta * 4)
-      pointer.stir *= Math.exp(-delta * 1.7)
-
+      frame.time += delta
       const levels = audio.current?.levels
-      const fresh = levels !== lastLevels
-      const gain = Math.sqrt(volumeRef.current / 100)
-      for (let index = 0; index < peaks.length; index++) {
-        const level = Math.min(1, Math.sqrt(Math.max(0, levels?.[index] ?? 0)) * 4.0 * gain)
-        const rate = level > peaks[index] ? 12 : ambienceLayers.includes(index) ? 2 : 4
-        peaks[index] += (level - peaks[index]) * (1 - Math.exp(-delta * rate))
-        attacks[index] *= Math.exp(-delta * 4.7)
-        if (fresh) {
-          const edge = Math.max(0, level - previous[index] * 1.1 - 0.027)
-          attacks[index] = Math.max(attacks[index], Math.min(1, edge * 2.1))
-          previous[index] = level
+      for (let i = 0; i < 3; i++) {
+        frame.mix[i] +=
+          (Number(i === scene) - frame.mix[i]) * (motion.matches ? 1 : 1 - Math.exp(-7 * delta))
+        const energy = Math.min(
+          1,
+          Math.sqrt(((levels?.[indices[scene][i]] ?? 0) * volume) / 100) * 4.5,
+        )
+        frame.signal[i] +=
+          (energy - frame.signal[i]) * (1 - Math.exp(-delta * (energy > frame.signal[i] ? 18 : 3)))
+      }
+      frame.pointer[2] *= Math.exp(-delta * 2.35)
+      if (scene === 1) {
+        for (let i = 2; i < frame.drops.length; i += 4) {
+          frame.drops[i] += delta
+          if (frame.drops[i] > 4.4) frame.drops[i + 1] = 0
         }
-        accents[index] += (attacks[index] - accents[index]) * (1 - Math.exp(-delta * 9))
-      }
-      const strike = audio.current?.meditationStrike ?? null
-      if (strike !== lastStrike) {
-        lastStrike = strike
-        if (current === 1 && strike && now - strike.time < 180) {
-          const strength = Math.min(1, Math.sqrt(strike.strength) * 1.65)
-          addStrike({ x: 0, y: waterline, strength, time: strike.time })
+        const strike = audio.current?.meditationStrike
+        if (strike && strike !== lastStrike) {
+          lastStrike = strike
+          if (now - strike.time < 500) {
+            drop(
+              (canvas?.clientWidth ?? 0) / 2,
+              frame.center,
+              (now - strike.time) / 1000,
+              Math.sqrt(strike.strength) * 1.8,
+            )
+            nextDrop = frame.time + 3.6
+          }
+        }
+        if (frame.time >= nextDrop) {
+          drop((canvas?.clientWidth ?? 0) / 2, frame.center, -0.85, 0.82)
+          nextDrop = frame.time + 4.8
         }
       }
-      lastLevels = levels
-      while (strikes[0] && now - strikes[0].time > 3000) strikes.shift()
-
-      const energy =
-        shape[0] * Math.max(peaks[bass] * 0.65, peaks[keys], accents[kick]) +
-        shape[1] * Math.max(peaks[bowls], peaks[handpan]) +
-        shape[2] * peaks[piano]
-      const glow = (Math.round(energy * 36) / 36).toFixed(3)
-      if (glow !== typeGlow) {
-        typeGlow = glow
-        title?.style.setProperty("--title-energy", glow)
-      }
+      fields?.draw(frame)
     }
-
-    function draw(delta: number, now = performance.now()) {
-      if (!width || !height) return
-      update(delta, now)
-      const fieldValue = fields ? "1" : "0"
-      if (field && fieldValue !== fieldOpacity) {
-        fieldOpacity = fieldValue
-        field.style.opacity = fieldValue
-        stage?.toggleAttribute("data-visual-fallback", !fields)
-      }
-      if (!fields) return
-      drops.fill(0)
-      for (let index = 0; index < strikes.length; index++) {
-        const { x, y, time, strength } = strikes[index]
-        drops[index * 4] = x
-        drops[index * 4 + 1] = y
-        drops[index * 4 + 2] = (now - time) / 1000
-        drops[index * 4 + 3] = strength
-      }
-      fields.draw(
-        motion.matches ? 0 : seconds,
-        shape,
-        pointer,
-        {
-          kick: Math.min(1, accents[kick] * 1.65),
-          snare: Math.min(1, accents[snare] * 1.8 + accents[hats] * 0.32),
-          bass: peaks[bass],
-          keys: Math.max(peaks[keys], peaks[pad] * 0.55),
-          piano: peaks[piano],
-          room: peaks[sleepRoom],
-          water: Math.max(peaks[meditationAir], peaks[forestAmbience], peaks[strings]),
-        },
-        drops,
-      )
-    }
-
     function tick(now: number) {
-      frame = requestAnimationFrame(tick)
-      const elapsed = now - last
-      last = now
-      draw(Math.min(0.1, elapsed / 1000), now)
+      request = requestAnimationFrame(tick)
+      if (now - previous < 15) return
+      draw(Math.min(0.06, (now - previous) / 1000), now)
+      previous = now
     }
-
     function sync() {
-      cancelAnimationFrame(frame)
-      if (document.hidden) return
-      last = performance.now()
-      draw(0)
-      if (!motion.matches) frame = requestAnimationFrame(tick)
+      cancelAnimationFrame(request)
+      if (document.hidden || !fields) return
+      previous = performance.now()
+      draw(0, previous)
+      if (!motion.matches) request = requestAnimationFrame(tick)
     }
-
     function resize() {
-      if (!field) return
-      width = field.clientWidth
-      height = field.clientHeight
-      if (!width || !height) return
-      fields?.resize(width, height)
-      if (!document.hidden) draw(0)
+      if (!canvas) return
+      canvas.hidden = !fields
+      canvas.parentElement?.toggleAttribute("data-no-gpu", !fields)
+      if (!fields) return
+      const { clientWidth: w, clientHeight: h } = canvas
+      if (!w || !h) return
+      frame.center = h * (w < 736 && w < h ? 0.435 : 0.403)
+      fields.resize(w, h)
+      sync()
     }
-
-    function position(event: PointerEvent) {
-      if (!field || motion.matches) return
-      const { left, top } = field.getBoundingClientRect()
-      if (!height) return
-      const x = (event.clientX - left - width / 2) / height
-      const y = -(event.clientY - top - height / 2) / height
-      return { x, y }
+    function interact(event: PointerEvent) {
+      if (!canvas || motion.matches) return
+      const bounds = canvas.getBoundingClientRect()
+      const x = event.clientX - bounds.left,
+        y = event.clientY - bounds.top
+      frame.pointer.set([x, y, event.type === "pointerdown" ? 1.5 : 0.85])
+      if (event.type === "pointerdown" && controls.current.scene === 1) drop(x, y, 0, 1.3)
     }
-
-    function move(event: PointerEvent) {
-      if (event.pointerType === "touch" && event.buttons === 0) return
-      const point = position(event)
-      if (!point) return
-      if (!pointer.inside) {
-        pointer.x = pointer.targetX = point.x
-        pointer.y = pointer.targetY = point.y
-        pointer.stir = 0.24
-      }
-      pointer.stir = Math.min(
-        1,
-        pointer.stir + Math.hypot(point.x - pointer.targetX, point.y - pointer.targetY) * 4,
-      )
-      pointer.targetX = point.x
-      pointer.targetY = point.y
-      pointer.inside = true
-    }
-
-    function tap(event: PointerEvent) {
-      if (
-        sceneRef.current !== 1 ||
-        (event.target instanceof Element && event.target.closest('[data-studio="dock"]'))
-      )
-        return
-      const point = position(event)
-      if (point) addStrike({ ...point, strength: -0.74, time: performance.now() })
-    }
-
-    function leave() {
-      pointer.inside = false
-    }
-
-    function release(event: PointerEvent) {
-      if (event.pointerType === "touch") leave()
-    }
-
-    function loseFields(event: Event) {
+    function lost(event: Event) {
       event.preventDefault()
       fields = undefined
-      draw(0)
+      cancelAnimationFrame(request)
+      canvas?.parentElement?.toggleAttribute("data-no-gpu", true)
     }
-
-    function restoreFields() {
-      if (!field) return
-      fields = createFields(field)
+    function restored() {
+      if (!canvas) return
+      fields = createFields(canvas)
       resize()
     }
-
-    const size = new ResizeObserver(resize)
-    size.observe(field)
-    field.addEventListener("webglcontextlost", loseFields)
-    field.addEventListener("webglcontextrestored", restoreFields)
-    stage.addEventListener("pointermove", move)
-    stage.addEventListener("pointerdown", tap)
-    stage.addEventListener("pointerup", release)
-    stage.addEventListener("pointerleave", leave)
-    stage.addEventListener("pointercancel", leave)
-    document.addEventListener("visibilitychange", sync)
+    const observer = new ResizeObserver(resize)
+    observer.observe(canvas)
+    canvas.addEventListener("webglcontextlost", lost)
+    canvas.addEventListener("webglcontextrestored", restored)
+    canvas.addEventListener("pointermove", interact)
+    canvas.addEventListener("pointerdown", interact)
     motion.addEventListener("change", sync)
-    repaint.current = () => {
-      if (motion.matches && !document.hidden) draw(0)
+    document.addEventListener("visibilitychange", sync)
+    refresh.current = () => {
+      if (motion.matches) sync()
     }
     resize()
-    sync()
     return () => {
-      repaint.current = null
-      cancelAnimationFrame(frame)
-      size.disconnect()
-      field.removeEventListener("webglcontextlost", loseFields)
-      field.removeEventListener("webglcontextrestored", restoreFields)
-      stage.removeEventListener("pointermove", move)
-      stage.removeEventListener("pointerdown", tap)
-      stage.removeEventListener("pointerup", release)
-      stage.removeEventListener("pointerleave", leave)
-      stage.removeEventListener("pointercancel", leave)
-      document.removeEventListener("visibilitychange", sync)
-      motion.removeEventListener("change", sync)
-      title?.style.removeProperty("--title-energy")
-      stage.removeAttribute("data-visual-fallback")
+      cancelAnimationFrame(request)
+      observer.disconnect()
       fields?.dispose()
+      canvas.removeEventListener("webglcontextlost", lost)
+      canvas.removeEventListener("webglcontextrestored", restored)
+      canvas.removeEventListener("pointermove", interact)
+      canvas.removeEventListener("pointerdown", interact)
+      motion.removeEventListener("change", sync)
+      document.removeEventListener("visibilitychange", sync)
     }
   }, [audio])
-
-  return <canvas ref={fieldsCanvas} data-studio="field-art" aria-hidden="true" />
+  return <canvas ref={element} data-studio="field-art" aria-hidden="true" />
 }

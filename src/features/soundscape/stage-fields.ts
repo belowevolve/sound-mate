@@ -1,10 +1,26 @@
-import { fabricMesh, fabricVertex, stageFragment } from "./fabric-mesh"
+import { vertex, fragment } from "./stage-forms"
 
-function createProgram(gl: WebGLRenderingContext, fragment: string) {
+export type Frame = {
+  mix: Float32Array
+  time: number
+  pointer: Float32Array
+  drops: Float32Array
+  signal: Float32Array
+  center: number
+}
+
+export function createFields(canvas: HTMLCanvasElement) {
+  const gl = canvas.getContext("webgl", {
+    alpha: false,
+    antialias: false,
+    depth: false,
+    stencil: false,
+  })
+  if (!gl) return
   const program = gl.createProgram()
   if (!program) return
   for (const [type, source] of [
-    [gl.VERTEX_SHADER, fabricVertex],
+    [gl.VERTEX_SHADER, vertex],
     [gl.FRAGMENT_SHADER, fragment],
   ] as const) {
     const shader = gl.createShader(type)
@@ -14,192 +30,75 @@ function createProgram(gl: WebGLRenderingContext, fragment: string) {
     gl.attachShader(program, shader)
     gl.deleteShader(shader)
   }
-  gl.bindAttribLocation(program, 0, "a")
   gl.linkProgram(program)
-  if (gl.getProgramParameter(program, gl.LINK_STATUS)) return program
-  gl.deleteProgram(program)
-}
-
-const historySize = 64
-const historyStep = 1 / 40
-
-export function createFields(canvas: HTMLCanvasElement) {
-  const gl = canvas.getContext("webgl", {
-    antialias: false,
-    alpha: false,
-    depth: false,
-    stencil: false,
-  })
-  if (!gl) return
-
-  const mesh = createProgram(gl, fabricMesh)
-  const stage = createProgram(gl, stageFragment)
-  const buffer = gl.createBuffer()
-  const colors = gl.createTexture()
-  const target = gl.createFramebuffer()
-  const rhythm = gl.createTexture()
-  function dispose() {
-    if (!gl) return
-    if (mesh) gl.deleteProgram(mesh)
-    if (stage) gl.deleteProgram(stage)
-    gl.deleteTexture(colors)
-    gl.deleteTexture(rhythm)
-    gl.deleteFramebuffer(target)
-    gl.deleteBuffer(buffer)
-  }
-  if (!mesh || !stage || !buffer || !colors || !target || !rhythm) {
-    dispose()
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    gl.deleteProgram(program)
     return
   }
-
+  gl.useProgram(program)
+  const uniform = (name: string) => gl.getUniformLocation(program, name)
+  const mode = uniform("mode"),
+    opacity = uniform("opacity"),
+    time = uniform("time"),
+    signal = uniform("signal"),
+    pointer = uniform("pointer"),
+    drops = uniform("drops[0]"),
+    center = uniform("center")
+  gl.enable(gl.BLEND)
+  gl.blendFunc(gl.ONE, gl.ONE)
+  gl.clearColor(9 / 255, 10 / 255, 14 / 255, 1)
+  const buffer = gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
-  gl.enableVertexAttribArray(0)
-  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
-  gl.bindTexture(gl.TEXTURE_2D, colors)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-  gl.activeTexture(gl.TEXTURE1)
-  gl.bindTexture(gl.TEXTURE_2D, rhythm)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-  gl.texImage2D(
-    gl.TEXTURE_2D,
-    0,
-    gl.RGBA,
-    historySize,
-    1,
-    0,
-    gl.RGBA,
-    gl.UNSIGNED_BYTE,
-    new Uint8Array(historySize * 4),
-  )
-  gl.activeTexture(gl.TEXTURE0)
-  gl.bindFramebuffer(gl.FRAMEBUFFER, target)
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colors, 0)
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-
-  const meshRes = gl.getUniformLocation(mesh, "uRes")
-  const meshTime = gl.getUniformLocation(mesh, "uT")
-  const meshPointer = gl.getUniformLocation(mesh, "uPtr")
-  const meshSound = gl.getUniformLocation(mesh, "uSignal")
-  const stageRes = gl.getUniformLocation(stage, "uRes")
-  const meshMix = gl.getUniformLocation(mesh, "uMix")
-  const body = gl.getUniformLocation(mesh, "uVoices")
-  const meshDrops = gl.getUniformLocation(mesh, "uDrops[0]")
-  const meshHead = gl.getUniformLocation(mesh, "uHead")
-  const palette = getComputedStyle(canvas)
-  const colorsByName = {
-    uBase: "--studio-base-rgb",
-    uInk: "--studio-ink-rgb",
-    uLofi: "--studio-lofi-rgb",
-    uWaterLight: "--studio-water-rgb",
-    uSleep: "--studio-sleep-rgb",
+  for (const [name, count, offset] of [
+    ["grid", 2, 0],
+    ["seed", 3, 8],
+  ] as const) {
+    const location = gl.getAttribLocation(program, name)
+    gl.vertexAttribPointer(location, count, gl.FLOAT, false, 20, offset)
+    gl.enableVertexAttribArray(location)
   }
-  for (const [name, token] of Object.entries(colorsByName)) {
-    const channels = palette
-      .getPropertyValue(token)
-      .trim()
-      .split(/\s+/)
-      .map((value) => Number(value) / 255)
-    for (const program of [mesh, stage]) {
-      const location = gl.getUniformLocation(program, name)
-      if (!location) continue
-      gl.useProgram(program)
-      gl.uniform3fv(location, channels)
-    }
-  }
-  gl.useProgram(mesh)
-  gl.uniform1i(gl.getUniformLocation(mesh, "uRhythm"), 1)
-  const stageWater = gl.getUniformLocation(stage, "uWater")
-  const stageDrops = gl.getUniformLocation(stage, "uDrops[0]")
-  const stageCell = gl.getUniformLocation(stage, "uCell")
-  let fieldWidth = 0
-  let fieldHeight = 0
-  let pixelRatio = 1
-  let historyHead = 0
-  let sampledAt = 0
-  const sample = new Uint8Array(4)
-
+  let points = 0
   return {
     resize(width: number, height: number) {
-      pixelRatio = Math.min(
-        window.devicePixelRatio || 1,
-        3,
-        Math.sqrt(7_500_000 / (width * height)),
-      )
-      canvas.width = Math.max(1, Math.round(width * pixelRatio))
-      canvas.height = Math.max(1, Math.round(height * pixelRatio))
-      fieldWidth = Math.max(1, Math.ceil(width / 5))
-      fieldHeight = Math.max(1, Math.ceil(height / 5))
-      gl.bindTexture(gl.TEXTURE_2D, colors)
-      gl.texImage2D(
-        gl.TEXTURE_2D,
-        0,
-        gl.RGBA,
-        fieldWidth,
-        fieldHeight,
-        0,
-        gl.RGBA,
-        gl.UNSIGNED_BYTE,
-        null,
-      )
-    },
-    draw(
-      seconds: number,
-      mix: Float32Array,
-      pointer: { x: number; y: number; strength: number },
-      sound: {
-        kick: number
-        bass: number
-        snare: number
-        keys: number
-        piano: number
-        room: number
-        water: number
-      },
-      drops: Float32Array,
-    ) {
-      if (seconds - sampledAt >= historyStep) {
-        sampledAt = Math.max(sampledAt + historyStep, seconds - historyStep)
-        historyHead = (historyHead + 1) % historySize
-        sample[0] = sound.kick * 255
-        sample[1] = sound.snare * 255
-        sample[2] = sound.keys * 255
-        gl.activeTexture(gl.TEXTURE1)
-        gl.texSubImage2D(gl.TEXTURE_2D, 0, historyHead, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sample)
-        gl.activeTexture(gl.TEXTURE0)
-      }
-      gl.bindTexture(gl.TEXTURE_2D, null)
-      gl.bindFramebuffer(gl.FRAMEBUFFER, target)
-      gl.viewport(0, 0, fieldWidth, fieldHeight)
-      gl.useProgram(mesh)
-      gl.uniform2f(meshRes, fieldWidth, fieldHeight)
-      gl.uniform1f(meshTime, seconds)
-      gl.uniform3f(meshPointer, pointer.x, pointer.y, pointer.strength)
-      gl.uniform2f(meshSound, sound.piano, sound.room)
-      gl.uniform3fv(meshMix, mix)
-      gl.uniform2f(body, sound.bass, sound.water)
-      gl.uniform2f(
-        meshHead,
-        (historyHead + 0.5) / historySize,
-        Math.max(0, seconds - sampledAt) / historyStep / historySize,
-      )
-      gl.uniform4fv(meshDrops, drops)
-      gl.drawArrays(gl.TRIANGLES, 0, 3)
-
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-      gl.bindTexture(gl.TEXTURE_2D, colors)
+      const ratio = Math.min(devicePixelRatio, 2.25, Math.sqrt(3300000 / (width * height)))
+      canvas.width = Math.round(width * ratio)
+      canvas.height = Math.round(height * ratio)
       gl.viewport(0, 0, canvas.width, canvas.height)
-      gl.useProgram(stage)
-      gl.uniform2f(stageRes, canvas.width, canvas.height)
-      gl.uniform1f(stageWater, mix[1])
-      gl.uniform4fv(stageDrops, drops)
-      gl.uniform1f(stageCell, pixelRatio * 4.0)
-      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      gl.uniform2f(uniform("size"), width, height)
+      gl.uniform1f(uniform("scale"), ratio)
+      const cols = Math.max(164, Math.min(530, Math.ceil(width / 3.3)))
+      const rows = Math.max(96, Math.min(140, Math.ceil(Math.min(height, width * 1.35) / 6.7)))
+      points = cols * rows
+      gl.uniform1f(uniform("density"), Math.max(1, width / (cols * 3.3)))
+      const data = new Float32Array(points * 5)
+      let random = 1337
+      for (let i = 0; i < points; i++) {
+        data[i * 5] = ((i % cols) + 0.5) / cols
+        data[i * 5 + 1] = (Math.floor(i / cols) + 0.5) / rows
+        for (let j = 2; j < 5; j++) {
+          random = (Math.imul(random, 1664525) + 1013904223) >>> 0
+          data[i * 5 + j] = random / 4294967296
+        }
+      }
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW)
     },
-    dispose,
+    draw(frame: Frame) {
+      gl.clear(gl.COLOR_BUFFER_BIT)
+      gl.uniform1f(time, frame.time)
+      gl.uniform1f(center, frame.center)
+      gl.uniform3fv(signal, frame.signal)
+      gl.uniform3fv(pointer, frame.pointer)
+      gl.uniform4fv(drops, frame.drops)
+      for (let i = 0; i < 3; i++) {
+        if (frame.mix[i] < 0.001) continue
+        gl.uniform1i(mode, i)
+        gl.uniform1f(opacity, frame.mix[i])
+        gl.drawArrays(gl.POINTS, 0, points)
+      }
+    },
+    dispose() {
+      gl.deleteProgram(program)
+      gl.deleteBuffer(buffer)
+    },
   }
 }

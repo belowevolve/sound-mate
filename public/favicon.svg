@@ -1,3 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 36 36">
-  <path fill="#000" d="M22.25 4h-8.5a1 1 0 0 0-.96.73l-5.54 19.4a.5.5 0 0 0 .62.62l5.05-1.44a1 1 0 0 0 .67-.55L18 14l4.41 8.76a1 1 0 0 0 .67.55l5.05 1.44a.5.5 0 0 0 .62-.62l-5.54-19.4a1 1 0 0 0-.96-.73Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" fill="#efe9de">
+  <g id="row"><circle cx="18" cy="3" r="1.25"/><circle cx="18" cy="8" r="1.55"/><circle cx="18" cy="13" r="1.8"/></g>
+  <g id="third"><use href="#row" transform="rotate(30 18 18)"/><use href="#row" transform="rotate(60 18 18)"/><use href="#row" transform="rotate(90 18 18)"/></g>
+  <use href="#third" transform="rotate(90 18 18)"/><use href="#third" transform="rotate(180 18 18)"/>
+  <use href="#row" transform="rotate(300 18 18)"/><use href="#row" transform="rotate(330 18 18)"/>
 </svg>

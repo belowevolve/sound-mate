@@ -11,6 +11,8 @@ const build = Bun.spawn(
     "build",
     "--locked",
     "--release",
+    "--features",
+    "external-banks",
     "--target",
     "wasm32-unknown-unknown",
     "--target-dir",

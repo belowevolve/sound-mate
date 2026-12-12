@@ -1,90 +1,134 @@
-export const waterline = -0.075
+// One vertex per dot. Coordinates are CSS pixels from the top left, even on Retina screens.
+export const vertex = `
+precision highp float;
+attribute vec2 grid;
+attribute vec3 seed;
+uniform vec2 size;
+uniform float time, scale, density, center, opacity;
+uniform int mode;
+uniform vec3 signal, pointer;
+uniform vec4 drops[4];
+varying vec3 light;
+const float tau = 6.2831853;
+float sq(float x) {return x*x;}
 
-export const stageForms = `
-  vec4 grooves(vec2 p, float aspect) {
-    float x = p.x / max(aspect, 0.58) + 0.5;
-    float phase = uT * 0.62;
-    vec3 history = texture2D(uRhythm, vec2(fract(uHead.x + min(0.0, uHead.y - clamp(x, 0.0, 1.0) * 0.88)), 0.5)).rgb;
-    float kick = history.r;
-    float snare = history.g;
-    float keys = history.b;
-    float brush = exp(-dot(p - uPtr.xy, p - uPtr.xy) * 8.0) * uPtr.z;
-    float current = (x - 0.5) * 0.35 + sin(x * 5.2 - phase) * 0.084
-                  + sin(x * 9.1 + phase * 0.53) * 0.026 + 0.061 * kick + brush * 0.053;
-    float cross = (p.y - current) / (0.29 + uVoices.x * 0.17);
-    float body = exp(-cross * cross * 1.16);
-    float pressure = sin(cross * 8.1 + x * 8.0 - phase * 1.55 + kick * 1.8);
-    float shimmer = sin(cross * 17.0 - x * 12.9 + phase + 1.5 * keys);
-    float weave = cloud(vec2(x * 5.2 - phase * 0.21, cross * 1.65 + phase * 0.25));
-    float ridge = max(0.0, 0.5 + 0.5 * pressure);
-    ridge *= ridge;
-    float dust = 0.022 + body * (0.19 + 0.25 * weave + 0.25 * ridge
-                 + 0.32 * kick + 0.33 * snare * (0.5 + 0.5 * shimmer) + 0.20 * keys);
-    vec3 shade = mix(uSleep * 0.64, uLofi,
-                     smoothstep(0.24, 0.87, weave + ridge * 0.39 + 0.22 * kick));
-    return vec4(shade * (0.50 + 0.49 * body + 0.20 * ridge + 0.22 * kick + 0.12 * keys), dust);
-  }
-
-  vec4 water(vec2 p, float aspect) {
-    vec2 center = vec2(0.0, ${waterline});
-    vec2 q = (p - center) / vec2(max(0.55, aspect * 0.64), 0.46);
-    float angle = atan(q.y, q.x + 0.00001);
-    float distort = 1.0 + 0.11 * sin(angle * 3.0 - uT * 0.54) + 0.043 * cos(angle * 5.0 + uT * 0.28);
-    float radius = length(q) * distort;
-    float light = exp(-radius * radius * 1.06);
-    float wash = 0.5 + 0.5 * sin(q.x * 3.8 - q.y * 1.7 + uT * 0.42);
-    float swell = 0.5 + 0.5 * cos(radius * 15.0 - uT * 0.8 - 1.6 * wash);
-    float ripple = sin(radius * 61.0 - uT * 0.98 + wash * 1.5);
-    float lines = smoothstep(0.27, 0.98, ripple) * (0.16 + 0.24 * swell);
-    float bloom = light * (0.13 + 0.15 * wash + uVoices.y * 0.1) + lines * light;
-    float hit = 0.0;
-    for (int i = 0; i < 3; i++) {
-      vec4 drop = uDrops[i];
-      float age = drop.z;
-      if (age <= 0.0 || drop.w == 0.0) continue;
-      vec2 spread = (p - drop.xy) * vec2(0.88, 1.76);
-      float r = length(spread + vec2(0.012 * spread.y, 0.0));
-      float front = 0.008 + age * 0.24;
-      float packet = exp(-abs(r - front) * (31.0 - 8.0 * min(age, 1.0)));
-      float peak = 0.5 + 0.5 * cos((r - front) * 131.0);
-      hit += packet * peak * abs(drop.w) * exp(-age * 1.88) * smoothstep(0.0, 0.14, age);
+void main(){
+  float w=size.x, h=size.y;
+  float u=grid.x;
+  float v=grid.y;
+  float t=time;
+  float aspect=clamp(w/h,0.65,1.8);
+  float unit=min(h,w*1.35);
+  float height=unit*0.18;
+  float radius=1.0;
+  vec2 p;
+  vec3 color;
+  float alpha;
+  if(mode==0){
+    // A pleated surface. Depth separates the three folds as they pass each other.
+    float z=v*2.0-1.0;
+    float x=(u-0.5)*(1.08+0.14*v);
+    float phase=x*aspect*5.2+t*0.32;
+    float arc=sin(phase+2.25*z)+0.40*sin(phase*1.74-1.65*z-t*0.51);
+    float lift=cos(phase*0.66-3.85*z-t*0.44);
+    float y=0.56*arc+0.42*lift+0.34*z+signal.y*0.13*lift;
+    float pulse=sin(x*14.0-t*2.0+z*2.3);
+    y+=0.12*signal.x*pulse;
+    float fray=pow(seed.x,7.0);
+    p=vec2(w*(0.5+x)+seed.z*fray*8.0,center+height*y+(seed.y-0.5)*height*fray*0.7);
+    float highlight=pow(0.5+0.5*cos(z*7.9+phase*0.78-t*0.26),3.0);
+    color=mix(vec3(0.76,0.28,0.16),vec3(1.,0.82,0.51),highlight*0.71+0.29*v);
+    float edge=pow(max(0.,1.0-abs(z)),0.45);
+    alpha=(0.16+highlight*0.60+0.15*signal.z+0.20*signal.x)*(0.35+0.65*edge)*(1.0-0.70*fray);
+    radius=(1.03+v*1.1+highlight*0.34+seed.y*0.62)*density;
+  } else if(mode==1){
+    // Perspective compresses the far side of the pool. Waves travel in the water plane.
+    float z=(v-0.5)*1.6;
+    float depth=1.0/(1.0-0.54*z);
+    float span=max(w*0.95,unit*1.35);
+    vec2 plane=vec2((u-0.5)*span*1.6,z*unit);
+    float r=length(plane)/unit;
+    float rings=cos(r*64.0-t*1.85+0.8*sin(r*22.0-t*0.82));
+    float crest=pow(0.5+0.5*rings,4.);
+    float glow=exp(-r*r*5.5);
+    float lift=rings*(0.007+0.003*signal.y)*glow;
+    float hit=0.0;
+    for(int i=0;i<4;i++){
+      vec4 d=drops[i];
+      if(d.w<=0.0 || d.z<0.0) continue;
+      float dz=(d.y-center)/(unit*0.37);
+      float persp=max(0.2,1.0+dz*0.54);
+      vec2 source=vec2(d.x-0.5*w,dz*unit)/persp;
+      float range=length(plane-source)/unit;
+      float front=range-0.20*d.z;
+      float wave=cos(113.0*front)*exp(-sq(front/(0.045+0.038*d.z)));
+      float amplitude=d.w*exp(-d.z*0.73);
+      lift+=wave*amplitude*0.033;
+      hit+=abs(wave)*amplitude;
     }
-    float density = 0.019 + bloom * (0.74 + 0.26 * wash) + hit * 0.76;
-    vec3 ink = mix(uWaterLight * 0.64 + uSleep * 0.12, uWaterLight, wash * 0.82 + 0.12);
-    return vec4(ink * (0.58 + light * 0.39 + hit * 0.34), density);
+    p=vec2(0.5*w,center)+vec2(plane.x,0.37*plane.y-lift*unit)*depth;
+    radius=(1.05+v+seed.z*0.64+hit*1.3+crest*0.38)*density;
+    color=mix(vec3(0.16,0.60,0.61),vec3(0.82,1.,0.92),min(1.0,crest*0.63+hit));
+    alpha=(0.18+0.93*crest+max(signal.x,signal.z)*0.19)*glow+1.25*hit;
+    // Reserve a small number of points for the falling and rebounding beads.
+    if(v<0.04){
+      vec4 d=drops[0];
+      if(u>=0.25) d=drops[1];
+      if(u>=0.50) d=drops[2];
+      if(u>=0.75) d=drops[3];
+      float age=d.z;
+      float flight=clamp(age/0.55,0.,1.);
+      float offset=age<0.0?0.34*(1.0-sq(1.0+age/0.85)):0.22*flight*(1.-flight);
+      float angle=tau*seed.x;
+      float rr=pow(seed.y,0.25)*unit*0.009;
+      vec2 bead=vec2(cos(angle),1.16*sin(angle))*rr;
+      if(age>=0.0 && seed.z<0.76){
+        bead=vec2(cos(angle),0.37*sin(angle))*unit*0.078*flight;
+        offset*=0.35+seed.y*0.8;
+      }
+      p=d.xy+bead-vec2(0,offset*unit);
+      alpha=d.w*(1.-smoothstep(0.22,0.55,age))*0.72;
+      if(age< -0.85 || age>0.55) alpha=0.;
+      radius=1.55*density;
+      color=vec3(0.69,1.,0.94);
+    }
+  } else {
+    // Stars orbit at different depths and speeds. The outer dust is much slower.
+    float r=pow(seed.x,0.72);
+    float angle=seed.y*tau+t*(0.019+0.055*(1.-r));
+    float arm=0.5+0.5*sin(angle*2.0-r*11.0-t*0.057);
+    float spread=(grid.x+grid.y+seed.z-1.5);
+    float orbit=r*max(w*0.66,h*0.60);
+    vec2 galaxy=vec2(cos(angle)*orbit,sin(angle)*orbit*0.245+spread*unit*(0.035+0.084*r));
+    p=vec2(0.5*w,center)+mat2(0.966,-0.259,0.259,0.966)*galaxy;
+    float bright=pow(seed.z,22.);
+    float twinkle=0.76+0.24*sin(seed.y*73.0+t*(0.42+1.35*seed.x));
+    alpha=(0.09+0.46*arm+bright*0.68+signal.x*0.23+signal.y*0.09)*twinkle*(1.-smoothstep(0.37,1.,r));
+    radius=(0.88+1.12*seed.y+2.9*bright)*density;
+    color=mix(vec3(0.43,0.51,0.96),vec3(0.98,0.85,1.),arm*0.7+0.3*seed.z);
+    if(grid.y<0.14){
+      p=vec2(fract(seed.x+t*0.002*(0.1+seed.z))*w,seed.y*h);
+      alpha=(0.12+0.87*bright)*twinkle;
+      radius=(1.35+bright*2.1)*density;
+    }
   }
+  vec2 delta=p-pointer.xy;
+  float influence=pointer.z*exp(-dot(delta,delta)/sq(unit*0.125));
+  p+=delta*(0.44*influence);
+  alpha+=0.42*influence;
+  float fade=1.-smoothstep(0.17,0.35,abs(p.y-center)/h);
+  light=color*alpha*opacity*fade;
+  gl_Position=vec4((p/size*2.-1.)*vec2(1.,-1.),0.,1.);
+  gl_PointSize=clamp(radius*scale,1.,12.);
+}
 `
 
-// A bead briefly lifts from the point of impact, which is also the ripple origin.
-export const waterGlints = `
-  vec3 waterGlint(vec2 p, vec3 water) {
-    for (int i = 0; i < 3; i++) {
-      vec4 drop = uDrops[i];
-      if (drop.w <= 0.0 || drop.z < 0.0 || drop.z >= 0.38) continue;
-      vec2 q = p - drop.xy;
-      if (abs(q.x) > 0.017 || abs(q.y) > 0.040) continue;
-      float t = drop.z / 0.38;
-      float arc = 4.0 * t * (1.0 - t);
-      float lift = 0.022 * arc;
-      float fade = smoothstep(0.0, 0.11, t) * (1.0 - smoothstep(0.76, 1.0, t));
-      float r = 0.0071 * (0.78 + 0.30 * drop.w);
-      vec2 center = vec2(0.0, lift + r * 0.83);
-      vec2 lens = (q - center) / (r * vec2(1.0 + 0.28 * pow(max(0.0, 1.0 - arc), 3.0), 0.83 + arc * 0.34));
-      float edge = smoothstep(0.78, 1.03, length(lens));
-      vec2 reflection = (q + vec2(0.0, lift * 0.28)) / vec2(r * 0.86, r * 0.32);
-      water += uWaterLight * exp(-dot(reflection, reflection)) * fade * 0.13;
-      if (edge < 1.0) {
-        float dome = sqrt(max(0.0, 1.0 - dot(lens, lens)));
-        vec3 normal = normalize(vec3(lens, dome));
-        float rim = pow(1.0 - dome, 2.8);
-        float specular = pow(max(0.0, dot(normal, normalize(vec3(-0.43, 0.50, 0.82)))), 21.0);
-        float bounce = pow(max(0.0, dot(normal, normalize(vec3(0.31, -0.62, 0.71)))), 8.0);
-        vec2 bend = (lens * (0.55 - 0.33 * dome) - vec2(0.0, 0.6)) * r * uRes.y;
-        vec3 glass = mix(stipple(gl_FragCoord.xy - bend), uWaterLight, 0.09 + bounce * 0.37 + rim * 0.23)
-                   + uInk * specular * 0.80;
-        water = mix(water, glass, (1.0 - edge) * fade);
-      }
-    }
-    return water;
-  }
+export const fragment = `
+precision mediump float;
+varying vec3 light;
+void main(){
+  vec2 q=gl_PointCoord*2.0-1.0;
+  float disc=1.0-smoothstep(0.18,1.,dot(q,q));
+  gl_FragColor=vec4(light*disc,1.);
+}
 `

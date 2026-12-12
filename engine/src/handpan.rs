@@ -3,7 +3,7 @@
 use crate::{
     lowpass_amount,
     pad::Pad,
-    recording::{Clip, Frame},
+    recording::{Clip, Frame, bank},
     scene::Note,
     sources::{PitchedVoices, Voices},
 };
@@ -168,10 +168,10 @@ pub(crate) fn instrument() -> PitchedVoices {
     // Use each recorded tone at its native pitch to keep the shell resonances intact.
     macro_rules! takes {
         ($note:literal) => {
-            [
-                include_bytes!(concat!("../samples/handpan-", $note, "-soft.pcm")).as_slice(),
-                include_bytes!(concat!("../samples/handpan-", $note, "-open.pcm")).as_slice(),
-            ]
+            Voices::new(
+                bank!(concat!("handpan-", $note, "-soft")),
+                bank!(concat!("handpan-", $note, "-open")),
+            )
         };
     }
     let banks = [
@@ -186,13 +186,7 @@ pub(crate) fn instrument() -> PitchedVoices {
         takes!("g4"),
         takes!("a4"),
         takes!("c5"),
-    ]
-    .map(|[soft, open]| {
-        Voices::new(
-            Clip::stereo_pcm(soft, 24_000.0),
-            Clip::stereo_pcm(open, 24_000.0),
-        )
-    });
+    ];
     PitchedVoices::new(
         [48, 50, 53, 57, 60, 62, 64, 65, 67, 69, 72],
         banks,

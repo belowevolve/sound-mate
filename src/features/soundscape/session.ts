@@ -1,14 +1,15 @@
 export const openingOptions = ["Soft opening", "Rain first", "Early break"] as const
 export const directionOptions = ["Balanced", "Calmer", "More groove"] as const
 export const themeOptions = [
-  { label: "Lo-fi", description: "Broken beats, bowed strings and sparse piano." },
+  { label: "Focus", description: "Broken beats, bowed strings and sparse piano." },
   {
     label: "Meditation",
     description: "Singing bowls, a quiet forest or a slow handpan.",
   },
   {
     label: "Sleep",
-    description: "A returning three-note upright piano phrase over quiet room tone.",
+    description:
+      "A returning three-note upright piano phrase over quiet room tone and gentle surf.",
   },
 ] as const
 export type ThemeId = 0 | 1 | 2

@@ -1,10 +1,18 @@
+import { SessionTimer } from "./timer"
 import { layerKeys } from "./mix"
-import { previewSlots, sampleSlots, type AudioCommand, type AudioEvent } from "./protocol"
+import {
+  previewSlots,
+  sampleSlots,
+  type AudioCommand,
+  type AudioEvent,
+  type BankSlot,
+} from "./protocol"
 import type { SceneId } from "./session"
 
 declare const AudioWorkletProcessor: abstract new () => { port: MessagePort }
 declare const sampleRate: number
 declare const currentTime: number
+
 declare function registerProcessor(name: string, processor: typeof SoundscapeProcessor): void
 
 // These signatures describe the WASM exports from engine/src/wasm.rs.
@@ -12,9 +20,9 @@ type AudioExports = {
   memory: WebAssembly.Memory
   audio_init: (rate: number, seed: number) => number
   audio_capacity: () => number
-  audio_levels: () => number
   audio_meditation_strike_frame: () => number
   audio_meditation_strike_strength: () => number
+  audio_levels: () => number
   audio_render: (frames: number) => void
   audio_play: (playing: number) => void
   audio_mix: (...values: number[]) => void
@@ -46,6 +54,18 @@ type AudioExports = {
 }
 
 class SoundscapeProcessor extends AudioWorkletProcessor {
+  private uploads: {
+    slot: BankSlot
+    mid: number
+    side: number
+    planes: Float32Array
+    offset: number
+    last: boolean
+  }[] = []
+  private timer = new SessionTimer(sampleRate)
+  private revision = 0
+  private playing = false
+  private releaseFrames = 0
   private engine: AudioExports
   private capacity: number
   private samplePointer: number
@@ -56,9 +76,13 @@ class SoundscapeProcessor extends AudioWorkletProcessor {
   private framesSinceMeter = 0
   private theme: SceneId = 0
 
-  constructor({ processorOptions }: { processorOptions: { bytes: ArrayBuffer; seed: number } }) {
+  constructor({
+    processorOptions,
+  }: {
+    processorOptions: { module: WebAssembly.Module; seed: number }
+  }) {
     super()
-    const module = new WebAssembly.Module(processorOptions.bytes)
+    const { module } = processorOptions
     this.engine = new WebAssembly.Instance(module).exports as unknown as AudioExports
     this.samplePointer = this.engine.audio_init(sampleRate, processorOptions.seed)
     this.capacity = this.engine.audio_capacity()
@@ -81,7 +105,36 @@ class SoundscapeProcessor extends AudioWorkletProcessor {
   private command(message: AudioCommand) {
     const engine = this.engine
     switch (message.type) {
+      case "bank": {
+        // The reserved clips use the same planar buffers as isolated previews.
+        const pending = message.takes.map(({ take, source, planes }, index) => {
+          const ptr = engine.audio_preview(sampleSlots[message.slot], source, take)
+          const [mid, frames, , side] = new Uint32Array(engine.memory.buffer, ptr, 4)
+          if (!ptr || !side || planes.length !== frames * 2) return null
+          return {
+            slot: message.slot,
+            mid,
+            side,
+            planes,
+            offset: 0,
+            last: index === message.takes.length - 1,
+          }
+        })
+        if (!pending.length || pending.some((item) => !item)) {
+          this.post({ type: "bank-ready", slot: message.slot, ok: false })
+        } else {
+          for (const item of pending) if (item) this.uploads.push(item)
+        }
+        break
+      }
+      case "timer":
+        this.revision = message.revision
+        this.timer.set(message.seconds)
+        break
       case "play":
+        this.playing = message.playing
+        if (this.playing) this.timer.resume()
+        else this.releaseFrames = sampleRate * 0.35
         engine.audio_play(Number(message.playing))
         break
       case "arrangement": {
@@ -141,6 +194,7 @@ class SoundscapeProcessor extends AudioWorkletProcessor {
           forestBirds,
           bowlResonance,
           forestBirdSpacing,
+          shore,
         } = message.mix
         // Pass tempo and timing in their own units. Convert percentages to gains.
         engine.audio_mix(
@@ -179,6 +233,7 @@ class SoundscapeProcessor extends AudioWorkletProcessor {
           forestBirds / 100,
           bowlResonance / 100,
           forestBirdSpacing,
+          shore / 100,
         )
         break
       }
@@ -240,15 +295,40 @@ class SoundscapeProcessor extends AudioWorkletProcessor {
     this.levels = new Float32Array(this.engine.memory.buffer, this.levelPointer, layerKeys.length)
   }
 
+  // Bound work per quantum. A full stereo bed can contain two million frames.
+  private upload() {
+    const job = this.uploads[0]
+    const { planes, offset } = job
+    const length = planes.length / 2
+    const frames = Math.min(this.playing ? 16384 : 65536, length - offset)
+    const memory = new Float32Array(this.engine.memory.buffer)
+    memory.set(planes.subarray(offset, offset + frames), job.mid / 4 + offset)
+    memory.set(planes.subarray(length + offset, length + offset + frames), job.side / 4 + offset)
+    job.offset += frames
+    if (job.offset === length) {
+      this.uploads.shift()
+      if (job.last) this.post({ type: "bank-ready", slot: job.slot, ok: true })
+    }
+  }
+
   process(_inputs: Float32Array[][], outputs: Float32Array[][]) {
+    if (this.uploads.length) this.upload()
     const [left, right] = outputs[0]
+    // Web Audio zeroes the outputs. Park the engine after its pause ramp
+    // and a final silent meter report, while still allowing bank uploads.
+    if (!this.playing) {
+      if (this.releaseFrames <= 0) return true
+      this.releaseFrames -= left.length
+    }
     // Rust outputs interleaved stereo; Web Audio provides one buffer per channel.
     for (let offset = 0; offset < left.length; offset += this.capacity) {
       const frames = Math.min(this.capacity, left.length - offset)
+      const seconds = this.timer.seconds
       this.engine.audio_render(frames)
       for (let index = 0; index < frames; index++) {
-        left[offset + index] = this.samples[index * 2]
-        right[offset + index] = this.samples[index * 2 + 1]
+        const gain = this.timer.next(this.playing)
+        left[offset + index] = this.samples[index * 2] * gain
+        right[offset + index] = this.samples[index * 2 + 1] * gain
       }
       const strike = this.engine.audio_meditation_strike_frame()
       if (strike >= 0) {
@@ -258,6 +338,14 @@ class SoundscapeProcessor extends AudioWorkletProcessor {
           strength: this.engine.audio_meditation_strike_strength(),
           theme: this.theme,
         })
+      }
+      if (seconds !== this.timer.seconds) {
+        if (!this.timer.seconds) {
+          this.playing = false
+          this.releaseFrames = sampleRate * 0.35
+          this.engine.audio_play(0)
+        }
+        this.post({ type: "countdown", seconds: this.timer.seconds, revision: this.revision })
       }
       for (let index = 0; index < this.peaks.length; index++) {
         this.peaks[index] = Math.max(this.peaks[index], this.levels[index])

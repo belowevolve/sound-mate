@@ -2,7 +2,7 @@
 export const controls = {
   tempo: {
     label: "Tempo",
-    defaultValue: 96,
+    defaultValue: 82,
     min: 55,
     max: 160,
     unit: " BPM",
@@ -11,7 +11,7 @@ export const controls = {
   volume: { label: "Volume", defaultValue: 68 },
   movement: {
     label: "Rhythmic detail",
-    defaultValue: 34,
+    defaultValue: 26,
     description: "Adds quieter drum hits and occasional bass pickups.",
   },
   drift: {
@@ -19,19 +19,20 @@ export const controls = {
     defaultValue: 55,
     description: "Moves the strings slightly across the stereo field over time.",
   },
-  kick: { label: "Kick level", defaultValue: 39 },
-  snare: { label: "Snare level", defaultValue: 25 },
+  kick: { label: "Kick level", defaultValue: 36 },
+  snare: { label: "Snare level", defaultValue: 20 },
   snareTone: {
     label: "Snare brightness",
     defaultValue: 38,
     description: "Controls how much of the snare’s upper frequencies come through.",
   },
-  hats: { label: "Hats level", defaultValue: 29 },
+  hats: { label: "Hats level", defaultValue: 22 },
   bass: { label: "Bass level", defaultValue: 53 },
   pad: { label: "Cello pad level", defaultValue: 66 },
   keys: { label: "Keys level", defaultValue: 22 },
   texture: { label: "Woodland texture level", defaultValue: 23 },
   meditationAir: { label: "Wind & air level", defaultValue: 65 },
+  shore: { label: "Shore level", defaultValue: 55 },
   sleepRoom: { label: "Room tone level", defaultValue: 65 },
   forestAmbience: { label: "Forest ambience level", defaultValue: 65 },
   forestBirds: { label: "Distant birds level", defaultValue: 16 },
@@ -73,7 +74,7 @@ export const controls = {
     unit: " s",
     description: "Minimum time between bird calls. The actual gap varies a little.",
   },
-  air: { label: "Hat brightness", defaultValue: 37 },
+  air: { label: "Hat brightness", defaultValue: 28 },
   hatDecay: {
     label: "Hat decay",
     defaultValue: 47,
@@ -93,7 +94,7 @@ export const controls = {
   },
   width: {
     label: "Stereo width",
-    defaultValue: 42,
+    defaultValue: 62,
     description: "Narrows or widens the sound. At 0% both channels play the same signal.",
   },
 } as const
@@ -123,6 +124,7 @@ export const layerKeys = [
   "forestAmbience",
   "forestBirds",
   "bowlResonance",
+  "shore",
 ] as const
 export type Layer = (typeof layerKeys)[number]
 export type Control = keyof typeof controls

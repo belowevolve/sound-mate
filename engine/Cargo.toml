@@ -10,3 +10,6 @@ crate-type = ["rlib", "cdylib"]
 opt-level = 3
 lto = true
 strip = true
+
+[features]
+external-banks = []

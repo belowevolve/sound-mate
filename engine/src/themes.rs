@@ -4,7 +4,7 @@ use crate::{
     Mix, SampleSlot,
     handpan::{self, NOTES_PER_PHRASE, Support},
     kit::Random,
-    recording::{Clip, Frame},
+    recording::{Clip, Frame, bank},
     scene::Note,
     sleep,
     sources::{DEFAULT_WEIGHTS, PitchedVoices, Source, Textures, Voices, pick_source},
@@ -44,6 +44,8 @@ fn smooth(t: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
+const FADE_SECONDS: f64 = 2.4;
+
 pub(crate) struct Blend {
     pub target: Theme,
     gains: ThemeGains,
@@ -58,7 +60,7 @@ impl Blend {
             target: Theme::LoFi,
             gains,
             from: gains,
-            elapsed: 10.0,
+            elapsed: FADE_SECONDS,
         }
     }
 
@@ -69,18 +71,23 @@ impl Blend {
         self.target = theme;
         // A new request starts at the gains currently heard, even mid-fade.
         self.from = self.gains;
-        self.elapsed = if fresh { 10.0 } else { 0.0 };
+        self.elapsed = if fresh { FADE_SECONDS } else { 0.0 };
         if fresh {
             self.gains = Self::endpoint(theme);
         }
     }
 
     pub fn advance(&mut self, dt: f32) -> ThemeGains {
-        if self.elapsed < 10.0 {
-            self.elapsed = (self.elapsed + f64::from(dt)).min(10.0);
-            let progress = smooth((self.elapsed / 10.0) as f32);
+        if self.elapsed < FADE_SECONDS {
+            self.elapsed = (self.elapsed + f64::from(dt)).min(FADE_SECONDS);
+            let progress = smooth((self.elapsed / FADE_SECONDS) as f32);
             let end = Self::endpoint(self.target);
-            self.gains = std::array::from_fn(|i| self.from[i] + (end[i] - self.from[i]) * progress);
+            // Normalize the interpolated gain vector, including interrupted fades.
+            // Independent scenes then keep constant power even at the midpoint.
+            let gains: ThemeGains =
+                std::array::from_fn(|i| self.from[i] * (1.0 - progress) + end[i] * progress);
+            let scale = gains.iter().map(|g| g * g).sum::<f32>().sqrt().recip();
+            self.gains = gains.map(|g| g * scale);
         }
         self.gains
     }
@@ -218,7 +225,7 @@ impl Score {
 }
 
 struct Recipe {
-    beds: Option<[&'static [u8]; 2]>,
+    beds: Option<fn() -> [Clip; 2]>,
     score: Score,
     first_note: f64,
     spacing_variation: f64,
@@ -228,15 +235,10 @@ struct Recipe {
     room_mix: f32,
 }
 
-const QUIET_ROOM: &[u8] = include_bytes!("../samples/sleep-room.pcm");
-
 const MEDITATION: Recipe = Recipe {
-    beds: Some([
-        include_bytes!("../samples/quiet-wind.pcm"),
-        include_bytes!("../samples/soft-air.pcm"),
-    ]),
+    beds: Some(|| [bank!("quiet-wind"), bank!("soft-air")]),
     score: Score::Classic,
-    first_note: 12.0,
+    first_note: 4.2,
     spacing_variation: 26.0,
     bed_gap: Some(72.0),
     settled_at: 26.0,
@@ -245,21 +247,18 @@ const MEDITATION: Recipe = Recipe {
 };
 
 const SLEEP: Recipe = Recipe {
-    beds: Some([QUIET_ROOM, include_bytes!("../samples/sleep-velvet.pcm")]),
+    beds: Some(|| [bank!("sleep-room"), bank!("sleep-velvet")]),
     score: Score::Sleep,
     first_note: 4.8,
     spacing_variation: 12.0,
     bed_gap: Some(68.0),
     settled_at: 65.0,
     bed_levels: [0.76, 0.64],
-    room_mix: 0.23,
+    room_mix: 0.37,
 };
 
 const FOREST: Recipe = Recipe {
-    beds: Some([
-        include_bytes!("../samples/forest-leaf-rustle.pcm"),
-        include_bytes!("../samples/forest-light-rain.pcm"),
-    ]),
+    beds: Some(|| [bank!("forest-leaf-rustle"), bank!("forest-light-rain")]),
     score: Score::Forest,
     first_note: 16.0,
     spacing_variation: 22.0,
@@ -272,7 +271,7 @@ const FOREST: Recipe = Recipe {
 const HANDPAN: Recipe = Recipe {
     beds: None,
     score: Score::Handpan,
-    first_note: 1.7,
+    first_note: 0.95,
     spacing_variation: 2.4,
     bed_gap: None,
     settled_at: 26.0,
@@ -334,11 +333,11 @@ struct Scene {
 impl Scene {
     fn new(recipe: &'static Recipe, rate: f32, seed: u32) -> Self {
         let bed = recipe.beds.map(|beds| {
-            let [first, second] = beds.map(|bytes| Clip::stereo_pcm(bytes, 24_000.0));
+            let [first, second] = beds();
             Textures::new(first, second)
         });
         let room = match recipe.score {
-            Score::Sleep => Some(Room::new(rate)),
+            Score::Sleep => Some(Room::sleep(rate)),
             Score::Handpan => Some(Room::handpan(rate)),
             _ => None,
         };
@@ -544,7 +543,8 @@ impl Scene {
         let [arrival, steady] = self.recipe.bed_levels;
         let bed_level = arrival + (steady - arrival) * settle;
         let attack = match self.recipe.score {
-            Score::Classic => 120.0,
+            Score::Classic => 54.0,
+            Score::Sleep => 15.0,
             Score::Handpan => self
                 .support
                 .as_mut()
@@ -560,7 +560,7 @@ impl Scene {
         }
         let strings = self.support.as_mut().map_or([0.0; 2], |support| {
             lead = support.soften(lead).map(|value| value * 0.88);
-            support.strings(dt).map(|value| value * 0.15)
+            support.strings(dt).map(|value| value * 0.19)
         });
         if let Some(room) = &mut self.room {
             let [left, right] = room.render(lead[0]);
@@ -762,5 +762,38 @@ impl Scenes {
     #[cfg(target_arch = "wasm32")]
     pub fn resonance(&self) -> Option<&Clip> {
         self.scenes[0].resonance.as_ref()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn interrupted_transitions_preserve_power_and_continuity() {
+        let mut blend = Blend::new();
+        let dt = 1.0 / 48_000.0;
+        for target in [
+            Theme::Sleep,
+            Theme::MeditationForest,
+            Theme::LoFi,
+            Theme::Sleep,
+        ] {
+            let from = blend.gains;
+            blend.select(target, false);
+            let first = blend.advance(dt);
+            for (a, b) in first.into_iter().zip(from) {
+                assert!((a - b).abs() < 1e-6);
+            }
+            for _ in 0..48_000 {
+                let gains = blend.advance(dt);
+                let power = gains.iter().map(|g| g * g).sum::<f32>();
+                assert!((power - 1.0).abs() < 1e-5);
+            }
+        }
+        for _ in 0..(FADE_SECONDS * 48_000.0) as usize + 1 {
+            blend.advance(dt);
+        }
+        assert_eq!(blend.gains, Blend::endpoint(Theme::Sleep));
     }
 }

@@ -25,6 +25,26 @@ pub struct Clip {
     pub rate: f32,
 }
 
+// Reserve each stereo recording at its exact length so the browser can
+// fill it before first use, without growing memory on the render thread.
+macro_rules! bank {
+    ($name:expr) => {{
+        const DATA: &[u8] = include_bytes!(concat!("../samples/", $name, ".pcm"));
+        #[cfg(all(feature = "external-banks", target_arch = "wasm32"))]
+        {
+            const FRAMES: usize = DATA.len() / 4;
+            Clip {
+                samples: vec![0.0; FRAMES],
+                side: Some(vec![0.0; FRAMES]),
+                rate: 24_000.0,
+            }
+        }
+        #[cfg(not(all(feature = "external-banks", target_arch = "wasm32")))]
+        Clip::stereo_pcm(DATA, 24_000.0)
+    }};
+}
+pub(crate) use bank;
+
 impl Clip {
     pub(crate) fn pcm(bytes: &[u8], rate: f32) -> Self {
         let (pairs, _) = bytes.as_chunks::<2>();
@@ -191,19 +211,19 @@ impl Clip {
 
 #[derive(Clone, Copy, Default)]
 struct Playback {
-    position: f32,
-    speed: f32,
+    position: f64,
+    speed: f64,
     gain: f32,
     attack: f32,
 }
 
 impl Playback {
     fn sample(&mut self, clip: &Clip, attack_step: f32, release: f32) -> Frame {
-        if self.position >= clip.samples.len() as f32 || self.gain < 0.00001 {
+        if self.position >= clip.samples.len() as f64 || self.gain < 0.00001 {
             return [0.0; 2];
         }
         let value = clip
-            .at(self.position.into(), false)
+            .at(self.position, false)
             .map(|sample| sample * self.gain * self.attack);
         self.attack = (self.attack + attack_step).min(1.0);
         self.position += self.speed;
@@ -287,7 +307,7 @@ impl Voice {
         // Reuse the oldest playhead; triggering never allocates.
         bank.newest = (bank.newest + 1) % bank.voices.len();
         bank.voices[bank.newest] = Playback {
-            speed: bank.clip.rate / rate * rate_multiplier,
+            speed: f64::from(bank.clip.rate) / f64::from(rate) * f64::from(rate_multiplier),
             gain,
             ..Playback::default()
         };

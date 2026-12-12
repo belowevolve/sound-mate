@@ -12,7 +12,14 @@ bun run dev
 1. [player.tsx](../src/features/soundscape/player.tsx) хранит настройки в состоянии React и сохраняет уровни и параметры в localStorage. Solo и mute временно меняют уровни, которые уходят движку. Загруженные аудиофайлы хранятся в текущей вкладке.
 2. [audio.ts](../src/features/soundscape/audio.ts) через `AudioContext` открывает аудиовыход и декодирует локальные файлы. [processor.ts](../src/features/soundscape/processor.ts) передаёт команды и сэмплы в WASM.
 3. [lib.rs](src/lib.rs) отсчитывает доли, применяет аранжировку, сглаживает параметры и возвращает аудио и пики слоёв. [wasm.rs](src/wasm.rs) связывает его с браузером. Нативный вывод может вызывать тот же `Engine::render` из своего адаптера.
-4. [signal.tsx](../src/features/soundscape/signal.tsx) рисует историю пиков мастер-выхода из `AnalyserNode`. Индикаторы дорожек используют пики после регулятора уровня, до мастер-громкости.
+4. [stage-art.tsx](../src/features/soundscape/stage-art.tsx) передаёт уровни дорожек и время ударов в точечные сцены WebGL. Касания создают рябь в Meditation и смещают точки во всех режимах. Индикаторы дорожек используют пики после регулятора уровня, до мастер-громкости.
+
+## Сценарии прослушивания
+
+- **Focus** запускает Golden Hour. В **Meditation** доступны Singing Bowls, Quiet Forest и Handpan. **Sleep** запускает Nightfall с отдельным фейдером Shore для синтезированного прибоя.
+- **Timer** считает только время воспроизведения. Последние 20 секунд звук плавно затихает. Обработчик работает внутри AudioWorklet. При остановке браузером самого аудиоконтекста отсчёт также приостанавливается.
+- **Поставка записей.** Скрипт сборки включает Cargo feature `external-banks`. Модуль резервирует буферы под фоновые записи и хэндпан. Браузер загружает исходный стерео PCM для запрошенной сцены и преобразует каналы в [фоновом потоке](../src/features/soundscape/bank-worker.ts). При прослушивании чаш или хэндпана приложение заранее готовит Quiet Forest, если браузер не сообщает об экономии трафика или медленном соединении. Worklet заполняет буферы по частям и подтверждает готовность перед переключением. При размещении приложения копируй весь каталог клиентской сборки вместе с файлами .pcm. Сборка Cargo без этого флага включает все записи.
+- **Проверки.** В корне запусти `bun test`, затем `cargo test --release --manifest-path engine/Cargo.toml`.
 
 ## Где менять звук
 
@@ -30,9 +37,9 @@ bun run dev
 ## Session controls
 
 - **Session** applies arrangement changes at the next bar. Passage color sets an opening or eases new voicings into an active passage. Development and Next passage steer the next part. Changing the seed redirects future choices while the clock and current playheads continue.
-- **Regenerate variation** beside Play rolls a fresh seed for the active session, including while paused. The next bars and phrases use it as they enter.
-- **Theme** switches live over 10 seconds. A new switch starts at the gains already heard. Lo-fi keeps its playhead and ambient scenes park their bed and phrase positions once the fade has finished. Returning to a scene resumes from that position.
-- **Meditation variation** switches between Singing bowls, Quiet forest and Handpan. Singing bowls has Bowl & chime, Bowl sustain and Wind & air. Quiet forest has Forest ambience and Distant birds. Its ambience crossfades between leaves and light rain while short calls enter separately. Handpan has its own sound and a separate Strings fader.
+- **New variation** beside Play rolls a fresh seed for the active session, including while paused. The next bars and phrases use it as they enter.
+- **Theme** switches live over 2.4 seconds after the selected recordings are ready. A new switch starts at the gains already heard. Lo-fi keeps its playhead and ambient scenes park their bed and phrase positions once the fade has finished. Returning to a scene resumes from that position.
+- **Meditation soundscape** switches between Singing bowls, Quiet forest and Handpan. Singing bowls has Bowl & chime, Bowl sustain and Wind & air. Quiet forest has Forest ambience and Distant birds. Its ambience crossfades between leaves and light rain while short calls enter separately. Handpan has its own sound and a separate Strings fader.
 - **Handpan harmony** appears in Session when Handpan is selected. Open and Minor start from Dm(add9) and take different routes back to it. Evolving alternates the routes. A live change takes effect when the next phrase opens.
 - **Sleep melody** starts with two A4–F4–E4 phrases on the Knight upright. Returning motif varies the final note later on. **Sleep background** can crossfade recordings using the Room tone sample weights or hold the current recording. The Piano track has its own spacing, sample weights and imports.
 - **Mood** starts easing the mix as soon as it changes. Harmony follows at the next bar and the drum patterns blend over two bars. Flow leaves gaps in the break, Rest puts strings and ambience first, and Groove keeps the break forward. Rain Room gives the field recordings more space and uses its own chord progression. Slow Breaks places the backbeat on beat three and moves through Am7, Fmaj9 and Cadd9. **Piano appearances** controls future entries while a sounding phrase finishes.
@@ -43,7 +50,7 @@ bun run dev
 
 ## Как работать со своими записями
 
-1. Выбери **Woodland texture** в Lo-fi, открой **How to use a recording**, нажми **Load example**. Появится `Forest rain.wav`. Кнопка Play у записи даёт услышать её отдельно, а **Use only this file** временно отдаёт ей всю дорожку. **Restore saved weights** возвращает прежний микс.
+1. Выбери **Woodland texture** в Focus, открой **How to use a recording**, нажми **Load example**. Появится `Forest rain.wav`. Кнопка Play у записи даёт услышать её отдельно, а **Use only this file** временно отдаёт ей всю дорожку. **Restore saved weights** возвращает прежний микс.
 2. Для баса выбери **Bass** и загрузи одну ноту, например `Double bass E2.wav` из примера. **Source note** — исходная нота записи. У примера E2 подставляется автоматически. Для барабанов загрузи один удар. Для фона подойдёт несколько секунд ровного звука.
 3. Кнопка **Download** даёт тот же WAV для ручного импорта. Записи остаются в текущей вкладке. Настройки сессии, фейдеры и веса встроенных записей сохраняются между визитами.
 

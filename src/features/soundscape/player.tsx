@@ -1,3 +1,4 @@
+import { useSheetDismiss } from "./use-sheet-dismiss"
 import "./studio.css"
 import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import {
@@ -27,7 +28,7 @@ import {
 } from "lucide-react"
 import { Button } from "@/shared/ui/button"
 import { Slider } from "@/shared/ui/slider"
-import { SoundscapeAudio } from "./audio"
+import { prepareEngine, SoundscapeAudio } from "./audio"
 import { eligibleWeights, librarySlots, readLibrary, saveLibrary, weightsFor } from "./library"
 import { RecordingImport } from "./recording-import"
 import {
@@ -59,10 +60,10 @@ import {
   sessionConfiguration,
   type SessionPreferences,
   type SessionStart,
+  type SceneId,
   type ThemeId,
   type MeditationVariant,
 } from "./session"
-import { SettingsGlyph } from "./scene-glyph"
 import { SessionControls } from "./session-controls"
 import { SettingSelect } from "./setting-select"
 import { SamplePreviewButton, SourceMix } from "./source-mix"
@@ -92,6 +93,7 @@ const tracks: Record<
   keys: { label: "Keys", source: "Recorded upright piano", controls: ["space"] },
   texture: { label: "Woodland texture", source: "Light rain and leaves in the wind", controls: [] },
   meditationAir: { label: "Wind & air", source: "Park breeze and soft air", controls: [] },
+  shore: { label: "Shore", source: "Synthesized surf with slowly changing swells", controls: [] },
   sleepRoom: { label: "Room tone", source: "Quiet and muffled room tones", controls: [] },
   forestAmbience: {
     label: "Forest ambience",
@@ -138,6 +140,7 @@ const trackIcons = {
   texture: CloudRain,
   meditationAir: Waves,
   sleepRoom: Waves,
+  shore: Waves,
   forestAmbience: CloudRain,
   forestBirds: Activity,
   handpan: Disc3,
@@ -148,7 +151,7 @@ const trackIcons = {
 } satisfies Record<Layer, typeof Drum>
 
 const lofiLayers: readonly Layer[] = ["kick", "snare", "hats", "bass", "pad", "keys", "texture"]
-const sleepLayers: readonly Layer[] = ["sleepPiano", "sleepRoom"]
+const sleepLayers: readonly Layer[] = ["sleepPiano", "shore", "sleepRoom"]
 const meditationLayers: Record<MeditationVariant, readonly Layer[]> = {
   bowls: ["bowls", "bowlResonance", "meditationAir"],
   forest: ["forestAmbience", "forestBirds"],
@@ -182,16 +185,28 @@ function playbackMix(mix: Mix, muted: readonly Layer[], solo: Layer | null): Mix
   return result
 }
 
+function canPrefetch() {
+  const { connection } = navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string }
+  }
+  return !connection?.saveData && (!connection?.effectiveType || connection.effectiveType === "4g")
+}
+
 export function SoundscapePlayer() {
   // Keep the audio session alive between React renders.
+  const queuedSeed = useRef<number | null>(null)
   const audio = useRef<SoundscapeAudio | null>(null)
   const meters = useRef<LayerMeters>({})
   const trackTab = useRef<HTMLButtonElement>(null)
   const [mix, setMix] = useState(readMix)
   const [studioOpen, setStudioOpen] = useState(false)
+  const dismiss = useSheetDismiss(() => setStudioOpen(false))
   const [settings, setSettings] = useState(readSession)
   const [sources, setSources] = useState(readLibrary)
   const [active, setActive] = useState<SessionStart | null>(null)
+  const [seconds, setSeconds] = useState(0)
+  const [pendingScene, setPendingScene] = useState<SceneId | null>(null)
+  const selection = useRef(0)
   const [section, setSection] = useState(0)
   const [transport, setTransport] = useState<Transport>("ready")
   const [panel, setPanel] = useState<"mixer" | "track" | "output" | "session">("mixer")
@@ -206,6 +221,22 @@ export function SoundscapePlayer() {
   const [error, setError] = useState("")
 
   useLayerMeters(audio, meters, studioOpen)
+  useEffect(() => {
+    if (transport !== "playing" || settings.theme !== 1 || settings.meditationVariant === "forest")
+      return
+    if (!canPrefetch()) return
+    // Warm the adjoining forest while listening to bowls or handpan.
+    const id = window.setTimeout(
+      () => void audio.current?.prepareScene(3).catch(() => undefined),
+      350,
+    )
+    return () => window.clearTimeout(id)
+  }, [transport, settings.theme, settings.meditationVariant])
+  useEffect(() => {
+    if (!canPrefetch()) return
+    const id = window.setTimeout(() => void prepareEngine().catch(() => undefined), 350)
+    return () => window.clearTimeout(id)
+  }, [])
 
   useEffect(() => {
     return () => {
@@ -264,7 +295,13 @@ export function SoundscapePlayer() {
   }
 
   function shuffleSeed() {
-    if (!active) return
+    if (!active) {
+      // Hold the generated seed until the first Play, even in automatic mode.
+      const seed = randomSeed()
+      if (settings.seedMode === "fixed") setSettings({ ...settings, seed: String(seed) })
+      else queuedSeed.current = seed
+      return
+    }
 
     // Give automatic openings a different color on a deliberate regenerate.
     const { seed } = newSession({ ...settings, seedMode: "new" }, active.opening)
@@ -274,25 +311,40 @@ export function SoundscapePlayer() {
     )
   }
 
-  function chooseTheme(theme: ThemeId) {
-    if (theme === settings.theme) return
-    setSettings((current) => ({ ...current, theme }))
-    if (solo && !layersFor(theme, settings.meditationVariant).includes(solo)) setSolo(null)
-    audio.current?.setTheme(sceneFor(theme, settings.meditationVariant))
-    if (active && active.theme !== theme) {
-      setActive({ ...active, theme })
+  async function chooseTheme(theme: ThemeId, meditationVariant = settings.meditationVariant) {
+    const request = ++selection.current
+    setPendingScene(null)
+    setError("")
+    if (theme === settings.theme && meditationVariant === settings.meditationVariant) return
+    const scene = sceneFor(theme, meditationVariant)
+    if (audio.current?.initialized) {
+      setPendingScene(scene)
+      try {
+        await audio.current.prepareScene(scene)
+      } catch (reason) {
+        if (request === selection.current)
+          setError(reason instanceof Error ? reason.message : "Could not load the soundscape.")
+        return
+      } finally {
+        if (request === selection.current) setPendingScene(null)
+      }
+      if (request !== selection.current) return
     }
+    setSettings((current) => ({ ...current, theme, meditationVariant }))
+    setSolo(null)
+    audio.current?.setTheme(scene)
+    setActive((current) => current && { ...current, theme, meditationVariant })
+    setSection(0)
   }
 
-  function chooseMeditationVariant(meditationVariant: MeditationVariant) {
-    if (meditationVariant === settings.meditationVariant) return
-    setSettings((current) => ({ ...current, meditationVariant }))
-    if (solo && !meditationLayers[meditationVariant].includes(solo)) setSolo(null)
-    audio.current?.setTheme(sceneFor(1, meditationVariant))
-    setActive((current) => current && { ...current, meditationVariant })
+  function setTimer(next: number) {
+    setSeconds(next)
+    audio.current?.setTimer(next)
   }
 
   function reportError(message: string) {
+    selection.current++
+    setPendingScene(null)
     audio.current?.dispose()
     audio.current = null
     setTransport("ready")
@@ -307,6 +359,10 @@ export function SoundscapePlayer() {
     const session = new SoundscapeAudio(
       playbackMix(mix, muted, solo),
       reportError,
+      (remaining) => {
+        setSeconds(remaining)
+        if (!remaining) setTransport("ready")
+      },
       setSection,
       setPreview,
     )
@@ -329,14 +385,24 @@ export function SoundscapePlayer() {
 
     setTransport("loading")
     setError("")
-    const next = start ? newSession(settings, readLastOpening()) : undefined
+    const next = start
+      ? settings.seedMode === "new" && queuedSeed.current
+        ? sessionConfiguration(settings, queuedSeed.current)
+        : newSession(settings, readLastOpening())
+      : undefined
     let session = audio.current
     try {
       session = getSession()
-      if (next) setActive(next)
+      if (next) {
+        session.setTimer(seconds)
+        setActive(next)
+      }
       await session.play(next)
       if (audio.current !== session) return
-      if (next) saveLastOpening(next.opening)
+      if (next) {
+        queuedSeed.current = null
+        saveLastOpening(next.opening)
+      }
       setTransport("playing")
     } catch (reason) {
       if (audio.current === session) {
@@ -346,7 +412,9 @@ export function SoundscapePlayer() {
   }
 
   function togglePlayback() {
-    if (transport === "playing") {
+    if (transport === "loading") {
+      reportError("")
+    } else if (transport === "playing") {
       audio.current?.pause()
       setTransport("ready")
     } else {
@@ -405,28 +473,23 @@ export function SoundscapePlayer() {
   const isolated = Boolean(customSample && slot && isolatedRecordings.includes(slot))
 
   return (
-    <main
-      data-studio="player"
-      data-scene={theme}
-      onKeyDown={(event) => {
-        if (
-          studioOpen &&
-          event.key === "Escape" &&
-          event.target instanceof HTMLElement &&
-          event.target.closest('[data-studio="dock"]')
-        ) {
-          setStudioOpen(false)
-        }
-      }}
-    >
-      <Dialog presentation="dialog" modal={false} open={studioOpen} onOpenChange={setStudioOpen}>
+    <main data-studio="player" data-scene={theme}>
+      <Dialog
+        presentation="auto"
+        closeOnOutsidePress
+        open={studioOpen}
+        onOpenChange={setStudioOpen}
+      >
         <Soundstage
           scene={theme}
+          pendingScene={pendingScene}
           meditationVariant={settings.meditationVariant}
           transport={transport}
           hasSession={Boolean(active)}
           audio={audio}
           volume={mix.volume}
+          seconds={seconds}
+          setTimer={setTimer}
           togglePlayback={togglePlayback}
           regenerateVariation={shuffleSeed}
           chooseScene={chooseTheme}
@@ -442,7 +505,7 @@ export function SoundscapePlayer() {
                 />
               }
             >
-              <SettingsGlyph />
+              <SlidersHorizontal aria-hidden="true" />
             </DialogTrigger>
           }
         />
@@ -454,7 +517,7 @@ export function SoundscapePlayer() {
           </p>
         )}
 
-        <DialogContent data-studio="drawer" data-scene={theme} initialFocus="content">
+        <DialogContent {...dismiss} data-studio="drawer" data-scene={theme} initialFocus="content">
           <header data-studio="drawer-header">
             <DialogTitle>Sound settings</DialogTitle>
             <DialogClose
@@ -487,6 +550,9 @@ export function SoundscapePlayer() {
             <SettingsPanels>
               <TabsPanel value="mixer" data-studio="tab-panel">
                 <section data-studio="tracks" aria-label="Track mixer">
+                  <div data-studio="master">
+                    <MixControl control="volume" mix={mix} onChange={change} />
+                  </div>
                   <div data-studio="track-table" key={theme}>
                     <div data-studio="track-labels" data-mono="" aria-hidden="true">
                       <span>Track</span>
@@ -598,7 +664,6 @@ export function SoundscapePlayer() {
                     </Button>
                   </div>
                   <div data-studio="live-grid">
-                    <MixControl control="volume" mix={mix} onChange={change} />
                     <MixControl control="width" mix={mix} onChange={change} />
                     {theme === 0 && (
                       <>
@@ -632,7 +697,7 @@ export function SoundscapePlayer() {
                   active={active}
                   section={section}
                   busy={transport === "loading"}
-                  chooseMeditationVariant={chooseMeditationVariant}
+                  chooseMeditationVariant={(variant) => chooseTheme(1, variant)}
                   mix={mix}
                   changeMix={change}
                   shuffleSeed={shuffleSeed}

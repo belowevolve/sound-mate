@@ -4,7 +4,6 @@
   initial-value: transparent;
 }
 
-/* The channel tokens are also read by the WebGL renderer. */
 [data-studio="player"],
 [data-studio="drawer"],
 [data-studio="select-popup"] {
