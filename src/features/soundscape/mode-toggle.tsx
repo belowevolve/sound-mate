@@ -1,4 +1,4 @@
-import { Moon, Sun } from "lucide-react"
+import { Moon, Sun } from "@/shared/ui/dot-icons"
 import { Button } from "@/shared/ui/button"
 import {
   DropdownMenu,

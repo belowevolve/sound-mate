@@ -1,6 +1,6 @@
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible"
 import { useId } from "react"
-import { ChevronDown, Upload } from "lucide-react"
+import { Down, Upload } from "@/shared/ui/dot-icons"
 import { Button } from "@/shared/ui/button"
 import { FileInput, FileInputTrigger } from "@ui-sdk/react/file-input"
 import { sampleLimits, type SampleSlot } from "./protocol"
@@ -77,7 +77,7 @@ export function RecordingImport({
       </p>
       <Collapsible data-studio="disclosure">
         <CollapsibleTrigger>
-          How to use a recording <ChevronDown aria-hidden="true" />
+          How to use a recording <Down aria-hidden="true" />
         </CollapsibleTrigger>
         <CollapsiblePanel>
           <ol className="mt-2 list-decimal space-y-1 pl-4 text-muted-foreground">
@@ -86,7 +86,7 @@ export function RecordingImport({
             <li>
               Set its weight to control how often it plays, or choose Use only this file.
               {["kick", "snare", "hats", "bass"].includes(slot) &&
-                " For drums or bass, try Flow or Groove in Lo-fi."}
+                " For drums or bass, try Flow or Groove in Focus."}
             </li>
           </ol>
           {example && exampleUrl && (

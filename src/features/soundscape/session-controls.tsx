@@ -1,5 +1,5 @@
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible"
-import { ChevronDown, Shuffle } from "lucide-react"
+import { Down, Shuffle } from "@/shared/ui/dot-icons"
 import { Button } from "@/shared/ui/button"
 import { Checkbox } from "@/shared/ui/checkbox"
 import { Input } from "@/shared/ui/input"
@@ -127,7 +127,7 @@ export function SessionControls({
       )}
       <Collapsible data-studio="disclosure">
         <CollapsibleTrigger>
-          Advanced settings <ChevronDown aria-hidden="true" />
+          Advanced settings <Down aria-hidden="true" />
         </CollapsibleTrigger>
         <CollapsiblePanel>
           <div className="mt-3 grid gap-3">

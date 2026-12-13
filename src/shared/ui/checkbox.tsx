@@ -1,5 +1,5 @@
 import { Checkbox as CheckboxRoot, CheckboxIndicator } from "@ui-sdk/react/checkbox"
-import { Check } from "lucide-react"
+import { Check } from "./dot-icons"
 import type { ComponentProps } from "react"
 
 export function Checkbox(props: Omit<ComponentProps<typeof CheckboxRoot>, "children">) {

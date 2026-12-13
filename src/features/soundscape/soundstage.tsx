@@ -6,11 +6,14 @@ import {
   SegmentedControlItem,
 } from "@ui-sdk/react/segmented-control"
 import { useEffect, useEffectEvent, useState, type ReactNode, type RefObject } from "react"
-import { Clock3, LoaderCircle, Maximize, Minimize, Pause, Play, Shuffle } from "lucide-react"
+import { Clock, Loading, Expand, Collapse, Pause, Play, Shuffle } from "@/shared/ui/dot-icons"
+import { ModeIcon } from "./mode-icon"
 import { StageArt } from "./stage-art"
 import type { SoundscapeAudio } from "./audio"
 import {
   sceneFor,
+  scenes,
+  timerMinutes,
   themeOptions,
   type MeditationVariant,
   type ThemeId,
@@ -18,31 +21,6 @@ import {
 } from "./session"
 
 export type Transport = "ready" | "loading" | "playing"
-
-const modeIcons = [
-  <g key="focus">
-    <circle cx="16" cy="16" r="12" pathLength="20" />
-    <circle cx="16" cy="16" r="7" pathLength="12" />
-    <circle cx="16" cy="16" r="2.4" fill="currentColor" stroke="none" />
-  </g>,
-  <g key="meditation">
-    <path d="M16 26Q5 16 16 4Q27 16 16 26Z" pathLength="14" />
-    <path d="M16 26Q3 24 2.5 11L11 14M16 26Q29 24 29.5 11L21 14" pathLength="14" />
-  </g>,
-  <g key="sleep">
-    <path d="M14 4A12 12 0 1 0 28 18A10 10 0 0 1 14 4Z" pathLength="22" />
-    <path d="M23 4L27 8L23 12L19 8Z" pathLength="4" strokeWidth="1.8" />
-    <circle cx="23" cy="8" r="1.5" fill="currentColor" stroke="none" />
-  </g>,
-]
-
-const recordings = {
-  0: { theme: 0, art: "golden" },
-  1: { theme: 1, art: "tide" },
-  2: { theme: 2, art: "night" },
-  3: { theme: 1, art: "rain" },
-  4: { theme: 1, art: "dune" },
-} as const
 
 function Timer({ seconds, setTimer }: { seconds: number; setTimer: (seconds: number) => void }) {
   const [open, setOpen] = useState(false)
@@ -70,14 +48,14 @@ function Timer({ seconds, setTimer }: { seconds: number; setTimer: (seconds: num
           aria-label="Session timer"
           title="Session timer"
         >
-          <Clock3 aria-hidden="true" />
+          <Clock aria-hidden="true" />
           {seconds > 0 && <span>{time}</span>}
         </Button>
       }
     >
       <p>Audio fades out over the last 20 seconds.</p>
       <div>
-        {[15, 25, 30, 45, 60, 90].map((minutes) => (
+        {timerMinutes.map((minutes) => (
           <Button variant="secondary" key={minutes} onClick={() => choose(minutes)}>
             {minutes} min
           </Button>
@@ -124,12 +102,12 @@ export function Soundstage({
   const [immersive, setImmersive] = useState(false)
   const [variation, setVariation] = useState(false)
   const selected = pendingScene ?? sceneFor(scene, meditationVariant)
-  const current = recordings[selected]
+  const current = scenes[selected]
   const playing = transport === "playing"
   const loading = transport === "loading"
   const title = playing ? "Pause" : loading ? "Cancel loading" : hasSession ? "Resume" : "Play"
-  const Icon = playing ? Pause : loading ? LoaderCircle : Play
-  const ViewIcon = immersive ? Minimize : Maximize
+  const Icon = playing ? Pause : loading ? Loading : Play
+  const ViewIcon = immersive ? Collapse : Expand
   const viewLabel = immersive ? "Show controls" : "Hide controls"
   useEffect(() => {
     if (!variation) return
@@ -214,25 +192,17 @@ export function Soundstage({
             if (value !== null) chooseScene(Number(value) as ThemeId)
           }}
         >
-          <SegmentedControlIndicator data-stage="mode-light" />
-          {themeOptions.map(({ label }, index) => (
+          <SegmentedControlIndicator data-stage="mode-light">
+            <ModeIcon name={themeOptions[current.theme].icon} />
+          </SegmentedControlIndicator>
+          {themeOptions.map(({ label, icon }, index) => (
             <SegmentedControlItem
               key={label}
               value={String(index)}
               aria-label={label}
               title={label}
             >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 32 32"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.25"
-                strokeLinecap="round"
-                strokeDasharray="0.01 0.99"
-              >
-                {modeIcons[index]}
-              </svg>
+              <ModeIcon name={icon} />
             </SegmentedControlItem>
           ))}
         </SegmentedControl>

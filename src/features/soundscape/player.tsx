@@ -2,22 +2,7 @@ import { SoundPanel } from "./sound-panel"
 import "./studio.css"
 import { useEffect, useId, useRef, useState } from "react"
 import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs"
-import {
-  Activity,
-  AudioLines,
-  Bell,
-  ChevronRight,
-  CircleAlert,
-  CloudRain,
-  Disc3,
-  Drum,
-  Guitar,
-  Piano,
-  RotateCcw,
-  Settings2,
-  SlidersHorizontal,
-  Waves,
-} from "lucide-react"
+import { Alert, Right, Mixer, Output, Reset, Levels, Session } from "@/shared/ui/dot-icons"
 import { Button } from "@/shared/ui/button"
 import { Slider } from "@/shared/ui/slider"
 import { prepareEngine, SoundscapeAudio } from "./audio"
@@ -25,6 +10,7 @@ import { eligibleWeights, librarySlots, readLibrary, saveLibrary, weightsFor } f
 import { RecordingImport } from "./recording-import"
 import {
   controlConfig,
+  controls,
   defaultMix,
   layerKeys,
   readMix,
@@ -43,6 +29,7 @@ import {
 import {
   newSession,
   sceneFor,
+  scenes,
   parseSeed,
   randomSeed,
   readLastOpening,
@@ -54,119 +41,15 @@ import {
   type SessionStart,
   type SceneId,
   type ThemeId,
-  type MeditationVariant,
 } from "./session"
 import { SessionControls } from "./session-controls"
 import { SettingSelect } from "./setting-select"
 import { SamplePreviewButton, SourceMix } from "./source-mix"
 import { useLayerMeters, type LayerMeters } from "./signal"
 import { Soundstage, type Transport } from "./soundstage"
+import { defaultRoots, isPitched, sourceNotes, tracks } from "./tracks"
 
-type BuiltInPreviews = { slot: PreviewSelection["slot"]; names: readonly string[] }
-const celloPreviews: BuiltInPreviews = { slot: "pad", names: ["Cello G3", "Cello D4"] }
-const tracks: Record<
-  Layer,
-  { label: string; source: string; controls: readonly Control[]; previews?: BuiltInPreviews }
-> = {
-  kick: { label: "Kick", source: "Recorded damped kick", controls: [] },
-  snare: { label: "Snare", source: "Recorded acoustic snare", controls: ["snareTone"] },
-  hats: { label: "Hats", source: "Recorded closed hi-hat", controls: ["air", "hatDecay"] },
-  bass: {
-    label: "Bass",
-    source: "Recorded pizzicato double bass",
-    controls: ["bassTone", "bassSustain"],
-  },
-  pad: {
-    label: "Cello pad",
-    source: "Bowed cello section",
-    controls: ["brightness", "drift"],
-    previews: celloPreviews,
-  },
-  keys: { label: "Keys", source: "Recorded upright piano", controls: ["space"] },
-  texture: { label: "Woodland texture", source: "Light rain and leaves in the wind", controls: [] },
-  meditationAir: { label: "Wind & air", source: "Park breeze and soft air", controls: [] },
-  shore: { label: "Shore", source: "Synthesized surf with slowly changing swells", controls: [] },
-  sleepRoom: { label: "Room tone", source: "Quiet and muffled room tones", controls: [] },
-  forestAmbience: {
-    label: "Forest ambience",
-    source: "Rustling leaves and light rain",
-    controls: [],
-  },
-  forestBirds: {
-    label: "Distant birds",
-    source: "Occasional short calls",
-    controls: ["forestBirdSpacing"],
-  },
-  handpan: {
-    label: "Handpan",
-    source: "Recorded handpan",
-    controls: ["handpanSoftness", "handpanSpacing"],
-  },
-  handpanStrings: {
-    label: "Strings",
-    source: "Held cello notes follow the handpan harmony",
-    controls: [],
-    previews: celloPreviews,
-  },
-  bowls: { label: "Bowl & chime", source: "Recorded bowl and hand chime strikes", controls: [] },
-  bowlResonance: {
-    label: "Bowl sustain",
-    source: "The held tone of the singing bowl",
-    controls: [],
-    previews: { slot: "bowlResonance", names: ["Singing bowl sustain"] },
-  },
-  sleepPiano: {
-    label: "Piano",
-    source: "Returning three-note figure on Knight upright",
-    controls: ["sleepPhraseSpacing"],
-  },
-}
-
-const trackIcons = {
-  kick: Disc3,
-  snare: Drum,
-  hats: Activity,
-  bass: Guitar,
-  pad: Waves,
-  keys: Piano,
-  texture: CloudRain,
-  meditationAir: Waves,
-  sleepRoom: Waves,
-  shore: Waves,
-  forestAmbience: CloudRain,
-  forestBirds: Activity,
-  handpan: Disc3,
-  handpanStrings: Waves,
-  bowls: Bell,
-  bowlResonance: Waves,
-  sleepPiano: Piano,
-} satisfies Record<Layer, typeof Drum>
-
-const lofiLayers: readonly Layer[] = ["kick", "snare", "hats", "bass", "pad", "keys", "texture"]
-const sleepLayers: readonly Layer[] = ["sleepPiano", "shore", "sleepRoom"]
-const meditationLayers: Record<MeditationVariant, readonly Layer[]> = {
-  bowls: ["bowls", "bowlResonance", "meditationAir"],
-  forest: ["forestAmbience", "forestBirds"],
-  handpan: ["handpan", "handpanStrings"],
-}
-
-function layersFor(theme: ThemeId, variant: MeditationVariant) {
-  if (theme === 1) return meditationLayers[variant]
-  return theme === 2 ? sleepLayers : lofiLayers
-}
-
-const noteNames = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"]
-const sourceNotes = Array.from({ length: 53 }, (_, index) => {
-  const midi = 24 + index
-  return { value: String(midi), label: noteNames[midi % 12] + (Math.floor(midi / 12) - 1) }
-})
 const importedOnly: SourceWeights = [0, 0, 100]
-const defaultRoots = { bass: 40, keys: 60, handpan: 62, sleepPiano: 60 }
-type PitchedSlot = keyof typeof defaultRoots
-
-function isPitched(slot: SampleSlot): slot is PitchedSlot {
-  return Object.hasOwn(defaultRoots, slot)
-}
 
 // Apply mute and solo to playback without changing the saved faders.
 function playbackMix(mix: Mix, muted: readonly Layer[], solo: Layer | null): Mix {
@@ -216,7 +99,7 @@ export function SoundscapePlayer() {
   const [section, setSection] = useState(0)
   const [transport, setTransport] = useState<Transport>("ready")
   const [panel, setPanel] = useState<"mixer" | "track" | "output" | "session">("mixer")
-  const [selectedLayer, setSelected] = useState<Layer>("bass")
+  const [selectedLayer, setSelected] = useState<Layer | null>(null)
   const [muted, setMuted] = useState<Layer[]>([])
   const [solo, setSolo] = useState<Layer | null>(null)
   const [imports, setImports] = useState<Partial<Record<SampleSlot, Sample>>>({})
@@ -233,7 +116,8 @@ export function SoundscapePlayer() {
     if (!canPrefetch()) return
     // Warm the adjoining forest while listening to bowls or handpan.
     const id = window.setTimeout(
-      () => void audio.current?.prepareScene(3).catch(() => undefined),
+      () =>
+        void audio.current?.prepareScene(sceneFor(settings.theme, "forest")).catch(() => undefined),
       350,
     )
     return () => window.clearTimeout(id)
@@ -277,7 +161,7 @@ export function SoundscapePlayer() {
   }, [sources, imports, isolatedRecordings])
 
   function getRoot(slot: SampleSlot) {
-    return isPitched(slot) ? roots[slot] : 40
+    return isPitched(slot) ? roots[slot] : defaultRoots.bass
   }
 
   function change(key: Control, value: number) {
@@ -469,10 +353,11 @@ export function SoundscapePlayer() {
   }
 
   const theme = settings.theme
-  const visibleLayers = layersFor(theme, settings.meditationVariant)
-  const selected = visibleLayers.includes(selectedLayer) ? selectedLayer : visibleLayers[0]
+  const visibleLayers = scenes[sceneFor(theme, settings.meditationVariant)].layers
+  const selected =
+    selectedLayer && visibleLayers.includes(selectedLayer) ? selectedLayer : visibleLayers[0]
   const track = tracks[selected]
-  const TrackIcon = trackIcons[selected]
+  const TrackIcon = track.icon
   const slot = isSampleSlot(selected) ? selected : undefined
   const builtIn = track.previews
   const customSample = slot ? imports[slot] : undefined
@@ -508,13 +393,13 @@ export function SoundscapePlayer() {
                 aria-label="Sound settings"
                 title="Sound settings"
               >
-                <SlidersHorizontal aria-hidden="true" />
+                <Mixer aria-hidden="true" />
               </Button>
             }
           >
             {error && (
               <p role="alert" data-studio="error">
-                <CircleAlert aria-hidden="true" />
+                <Alert aria-hidden="true" />
                 {error}
               </p>
             )}
@@ -539,14 +424,15 @@ export function SoundscapePlayer() {
                         <span>Mix</span>
                       </div>
                       {visibleLayers.map((layer) => {
-                        const { label } = tracks[layer]
+                        const { label } = controls[layer]
                         const isMuted = muted.includes(layer)
-                        const Icon = trackIcons[layer]
+                        const { icon: Icon, family } = tracks[layer]
                         return (
                           <div
                             key={layer}
                             data-studio="track"
                             data-layer={layer}
+                            data-family={family}
                             data-selected={selected === layer}
                             data-silent={isMuted || (solo !== null && solo !== layer)}
                           >
@@ -562,7 +448,7 @@ export function SoundscapePlayer() {
                             >
                               <Icon aria-hidden="true" />
                               <span>{label}</span>
-                              <ChevronRight data-studio="track-arrow" aria-hidden="true" />
+                              <Right data-studio="track-arrow" aria-hidden="true" />
                             </Button>
                             <div data-studio="track-level">
                               <Slider
@@ -626,7 +512,7 @@ export function SoundscapePlayer() {
                   <section data-studio="live" aria-labelledby="live-heading">
                     <div data-studio="panel-header">
                       <div data-studio="panel-heading">
-                        <Activity aria-hidden="true" />
+                        <Output aria-hidden="true" />
                         <h2 id="live-heading">Playback</h2>
                       </div>
                       <Button
@@ -638,7 +524,7 @@ export function SoundscapePlayer() {
                           setSolo(null)
                         }}
                       >
-                        <RotateCcw aria-hidden="true" />
+                        <Reset aria-hidden="true" />
                         Reset mix
                       </Button>
                     </div>
@@ -649,7 +535,7 @@ export function SoundscapePlayer() {
                           <div>
                             <MixControl control="tempo" mix={mix} onChange={change} />
                             <div data-studio="tempo-presets">
-                              {[64, 80, 96, 120].map((bpm) => (
+                              {controls.tempo.presets.map((bpm) => (
                                 <Button
                                   key={bpm}
                                   size="xs"
@@ -686,15 +572,16 @@ export function SoundscapePlayer() {
                   <section
                     data-studio="track-details"
                     data-layer={selected}
+                    data-family={track.family}
                     key={`${theme}-${selected}`}
-                    aria-label={`${track.label} settings`}
+                    aria-label={`${controls[selected].label} settings`}
                   >
                     <div data-studio="detail-heading">
                       <span data-studio="detail-icon">
                         <TrackIcon aria-hidden="true" />
                       </span>
                       <div>
-                        <h2>{track.label}</h2>
+                        <h2>{controls[selected].label}</h2>
                         <p>{track.source}</p>
                       </div>
                     </div>
@@ -752,7 +639,7 @@ export function SoundscapePlayer() {
                           <SettingSelect
                             label="Source note"
                             value={String(roots[slot])}
-                            options={slot === "bass" ? sourceNotes.slice(0, 49) : sourceNotes}
+                            options={sourceNotes[slot]}
                             description="Set the actual pitch of the file so the player can transpose it to the harmony."
                             disabled={importing}
                             onChange={(value) => {
@@ -769,19 +656,19 @@ export function SoundscapePlayer() {
               </div>
               <TabsList data-studio="inspector-tabs" aria-label="Studio settings">
                 <TabsTab value="mixer">
-                  <SlidersHorizontal aria-hidden="true" />
+                  <Mixer aria-hidden="true" />
                   Mixer
                 </TabsTab>
                 <TabsTab value="track" ref={trackTab}>
-                  <AudioLines aria-hidden="true" />
+                  <Levels aria-hidden="true" />
                   Track
                 </TabsTab>
                 <TabsTab value="output">
-                  <Activity aria-hidden="true" />
+                  <Output aria-hidden="true" />
                   Output
                 </TabsTab>
                 <TabsTab value="session">
-                  <Settings2 aria-hidden="true" />
+                  <Session aria-hidden="true" />
                   Session
                 </TabsTab>
                 <TabsIndicator data-studio="tab-indicator" />
@@ -792,7 +679,7 @@ export function SoundscapePlayer() {
       />
       {error && !studioOpen && (
         <p role="alert" data-studio="stage-error">
-          <CircleAlert aria-hidden="true" />
+          <Alert aria-hidden="true" />
           {error}
         </p>
       )}

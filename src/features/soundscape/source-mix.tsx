@@ -1,4 +1,4 @@
-import { Play, Square } from "lucide-react"
+import { Play, Stop } from "@/shared/ui/dot-icons"
 import { Button } from "@/shared/ui/button"
 import { Slider } from "@/shared/ui/slider"
 import { eligibleWeights, pairedTakes, recordingNames } from "./library"
@@ -41,7 +41,7 @@ export function SamplePreviewButton({
       title={action}
       onClick={() => togglePreview(selection)}
     >
-      {playing ? <Square aria-hidden="true" /> : <Play aria-hidden="true" />}
+      {playing ? <Stop aria-hidden="true" /> : <Play aria-hidden="true" />}
     </Button>
   )
 }

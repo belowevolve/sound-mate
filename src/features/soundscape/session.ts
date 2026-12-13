@@ -1,43 +1,61 @@
+import type { Layer } from "./mix"
+
+export const timerMinutes = [15, 25, 30, 45, 60, 90] as const
 export const openingOptions = ["Soft opening", "Rain first", "Early break"] as const
 export const directionOptions = ["Balanced", "Calmer", "More groove"] as const
 export const themeOptions = [
-  { label: "Focus", description: "Broken beats, bowed strings and sparse piano." },
+  { label: "Focus", icon: "focus", description: "Broken beats, bowed strings and sparse piano." },
   {
     label: "Meditation",
+    icon: "lotus",
     description: "Singing bowls, a quiet forest or a slow handpan.",
   },
   {
     label: "Sleep",
+    icon: "moon",
     description:
       "A returning three-note upright piano phrase over quiet room tone and gentle surf.",
   },
 ] as const
 export type ThemeId = 0 | 1 | 2
 export type SceneId = ThemeId | 3 | 4
-export type MeditationVariant = "bowls" | "forest" | "handpan"
+export const scenes: Record<
+  SceneId,
+  { theme: ThemeId; art: string; layers: readonly [Layer, ...Layer[]] }
+> = {
+  0: {
+    theme: 0,
+    art: "golden",
+    layers: ["kick", "snare", "hats", "bass", "pad", "keys", "texture"],
+  },
+  1: { theme: 1, art: "tide", layers: ["bowls", "bowlResonance", "meditationAir"] },
+  2: { theme: 2, art: "night", layers: ["sleepPiano", "shore", "sleepRoom"] },
+  3: { theme: 1, art: "rain", layers: ["forestAmbience", "forestBirds"] },
+  4: { theme: 1, art: "dune", layers: ["handpan", "handpanStrings"] },
+}
+
+export type MeditationVariant = (typeof meditationVariants)[number]["value"]
 
 export const meditationVariants = [
-  { value: "handpan", label: "Handpan" },
-  { value: "bowls", label: "Singing bowls" },
-  { value: "forest", label: "Quiet forest" },
+  { value: "handpan", scene: 4, label: "Handpan" },
+  { value: "bowls", scene: 1, label: "Singing bowls" },
+  { value: "forest", scene: 3, label: "Quiet forest" },
 ] as const
 
 export function isMeditationVariant(value: unknown): value is MeditationVariant {
   return meditationVariants.some((variant) => variant.value === value)
 }
 
+function meditationOption(value: MeditationVariant) {
+  return meditationVariants.find((variant) => variant.value === value) ?? meditationVariants[0]
+}
+
 export function meditationVariantLabel(value: MeditationVariant) {
-  return (
-    meditationVariants.find((variant) => variant.value === value)?.label ??
-    meditationVariants[0].label
-  )
+  return meditationOption(value).label
 }
 
 export function sceneFor(theme: ThemeId, variant: MeditationVariant): SceneId {
-  if (theme !== 1) return theme
-  if (variant === "forest") return 3
-  if (variant === "handpan") return 4
-  return 1
+  return theme === 1 ? meditationOption(variant).scene : theme
 }
 
 export const moodOptions = [

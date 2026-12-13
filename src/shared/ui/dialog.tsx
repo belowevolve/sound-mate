@@ -3,7 +3,7 @@ import * as DialogPrimitive from "@ui-sdk/react/dialog"
 import { cn } from "cn"
 
 import { Button } from "@/shared/ui/button"
-import { XIcon } from "lucide-react"
+import { Close } from "@/shared/ui/dot-icons"
 
 function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Dialog>) {
   return <DialogPrimitive.Dialog {...props} />
@@ -60,7 +60,7 @@ function DialogContent({
           <DialogPrimitive.DialogClose
             render={<Button variant="ghost" className="absolute top-2 right-2" size="icon-sm" />}
           >
-            <XIcon />
+            <Close />
             <span className="sr-only">Close</span>
           </DialogPrimitive.DialogClose>
         )}

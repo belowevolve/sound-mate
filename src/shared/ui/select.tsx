@@ -1,7 +1,7 @@
 import * as React from "react"
 import * as SelectPrimitive from "@ui-sdk/react/select"
 import { cn } from "cn"
-import { ChevronDownIcon, CheckIcon } from "lucide-react"
+import { Down, Check } from "./dot-icons"
 
 const Select = SelectPrimitive.Select
 
@@ -40,7 +40,7 @@ function SelectTrigger({
       {...props}
     >
       {children}
-      <ChevronDownIcon className="pointer-events-none size-4 text-muted-foreground" />
+      <Down className="pointer-events-none size-4 text-muted-foreground" />
     </SelectPrimitive.SelectTrigger>
   )
 }
@@ -102,7 +102,7 @@ function SelectItem({
         {children}
       </SelectPrimitive.SelectItemText>
       <SelectPrimitive.SelectItemIndicator className="pointer-events-none absolute right-2 flex size-4 items-center justify-center">
-        <CheckIcon className="pointer-events-none" />
+        <Check className="pointer-events-none" />
       </SelectPrimitive.SelectItemIndicator>
     </SelectPrimitive.SelectItem>
   )

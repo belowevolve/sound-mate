@@ -8,7 +8,7 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@ui-sdk/react/drawer"
-import { X } from "lucide-react"
+import { Close } from "@/shared/ui/dot-icons"
 import { Button } from "@/shared/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@/shared/ui/dialog"
 import type { ThemeId } from "./session"
@@ -37,23 +37,25 @@ export function SoundPanel({
     () => matchesSheet() || matchMedia("(pointer: coarse) and (max-height: 640px)").matches,
   )
   const Title = touch ? DrawerTitle : DialogTitle
-  const Close = touch ? DrawerClose : DialogClose
   const body = (
     <>
+      {touch && <DrawerClose data-studio="grip" aria-label={closeLabel} />}
       <header data-studio="drawer-header">
         <Title>{title}</Title>
-        <Close
-          render={
-            <Button
-              variant="ghost"
-              size="icon"
-              data-studio="drawer-close"
-              aria-label={closeLabel}
-            />
-          }
-        >
-          <X aria-hidden="true" />
-        </Close>
+        {!touch && (
+          <DialogClose
+            render={
+              <Button
+                variant="ghost"
+                size="icon"
+                data-studio="drawer-close"
+                aria-label={closeLabel}
+              />
+            }
+          >
+            <Close />
+          </DialogClose>
+        )}
       </header>
       {children}
     </>
